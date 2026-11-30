@@ -1,0 +1,901 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Mis Prestamos MVP API",
+    "version": "1.0.0",
+    "description": "API REST propia con autenticacion JWT, autorizacion por roles (PRESTAMISTA y PRESTATARIO), persistencia en PostgreSQL y notificaciones push FCM."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Servidor actual"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "PRESTAMISTA",
+              "PRESTATARIO"
+            ]
+          }
+        }
+      },
+      "AuthResponse": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        }
+      },
+      "Loan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "lenderId": {
+            "type": "string"
+          },
+          "lenderName": {
+            "type": "string"
+          },
+          "borrowerId": {
+            "type": "string",
+            "nullable": true
+          },
+          "borrowerName": {
+            "type": "string"
+          },
+          "borrowerEmail": {
+            "type": "string"
+          },
+          "loanDate": {
+            "type": "string",
+            "example": "2026-11-30"
+          },
+          "promisedReturnDate": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "actualReturnDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVO",
+              "VENCIDO",
+              "DEVUELTO"
+            ]
+          },
+          "photoUri": {
+            "type": "string",
+            "nullable": true
+          },
+          "latitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "longitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "notes": {
+            "type": "string"
+          },
+          "createdAtMillis": {
+            "type": "integer"
+          }
+        }
+      },
+      "LoanExtension": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "loanId": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "requestedDate": {
+            "type": "string",
+            "example": "2026-12-15"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDIENTE",
+              "APROBADA",
+              "RECHAZADA"
+            ]
+          },
+          "responseNote": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAtMillis": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Sistema"
+        ],
+        "summary": "Verificar estado del servidor",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": [
+          "Autenticacion"
+        ],
+        "summary": "Registrar nuevo usuario con rol",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fullName",
+                  "email",
+                  "password",
+                  "role"
+                ],
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 6
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "PRESTAMISTA",
+                      "PRESTATARIO"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario registrado"
+          },
+          "400": {
+            "description": "Datos invalidos"
+          },
+          "409": {
+            "description": "Correo ya registrado"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticacion"
+        ],
+        "summary": "Iniciar sesion y obtener JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesion iniciada"
+          },
+          "401": {
+            "description": "Credenciales incorrectas"
+          }
+        }
+      }
+    },
+    "/users/me": {
+      "get": {
+        "tags": [
+          "Usuarios"
+        ],
+        "summary": "Obtener perfil del usuario autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil del usuario"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    },
+    "/devices": {
+      "post": {
+        "tags": [
+          "Dispositivos FCM"
+        ],
+        "summary": "Registrar o actualizar token FCM",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "platform": {
+                    "type": "string",
+                    "example": "android"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Token registrado"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Dispositivos FCM"
+        ],
+        "summary": "Desasociar dispositivos del usuario autenticado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dispositivos desasociados"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    },
+    "/devices/{token}": {
+      "delete": {
+        "tags": [
+          "Dispositivos FCM"
+        ],
+        "summary": "Desasociar un token FCM especifico",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dispositivo desasociado"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    },
+    "/loans": {
+      "get": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Listar prestamos del usuario autenticado segun rol",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "includeReturned",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de prestamos"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Registrar nuevo prestamo (solo PRESTAMISTA)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "itemName",
+                  "borrowerName",
+                  "borrowerEmail",
+                  "promisedReturnDate"
+                ],
+                "properties": {
+                  "itemName": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "borrowerName": {
+                    "type": "string"
+                  },
+                  "borrowerEmail": {
+                    "type": "string"
+                  },
+                  "loanDate": {
+                    "type": "string",
+                    "example": "2026-11-30"
+                  },
+                  "promisedReturnDate": {
+                    "type": "string",
+                    "example": "2026-12-07"
+                  },
+                  "photoUri": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "notes": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Prestamo creado"
+          },
+          "400": {
+            "description": "Error de validacion"
+          },
+          "401": {
+            "description": "No autenticado"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "409": {
+            "description": "Objeto con prestamo activo duplicado"
+          }
+        }
+      }
+    },
+    "/loans/history": {
+      "get": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Listar historial de prestamos devueltos",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historial de prestamos devueltos"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    },
+    "/loans/stats": {
+      "get": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Obtener estadisticas de prestamos",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Conteo de activos, vencidos y devueltos"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    },
+    "/loans/{id}": {
+      "get": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Obtener detalle de un prestamo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Detalle del prestamo"
+          },
+          "403": {
+            "description": "Sin acceso"
+          },
+          "404": {
+            "description": "No encontrado"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Editar un prestamo no devuelto (solo PRESTAMISTA)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prestamo actualizado"
+          },
+          "400": {
+            "description": "Error de validacion o ya devuelto"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "404": {
+            "description": "No encontrado"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Eliminar un prestamo (solo PRESTAMISTA)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Prestamo eliminado"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "404": {
+            "description": "No encontrado"
+          }
+        }
+      }
+    },
+    "/loans/{id}/return": {
+      "patch": {
+        "tags": [
+          "Prestamos"
+        ],
+        "summary": "Marcar prestamo como devuelto (solo PRESTAMISTA)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "actualReturnDate": {
+                    "type": "string",
+                    "example": "2026-12-03"
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Devolucion confirmada"
+          },
+          "400": {
+            "description": "Ya devuelto o fecha invalida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
+        }
+      }
+    },
+    "/extensions": {
+      "get": {
+        "tags": [
+          "Prorrogas"
+        ],
+        "summary": "Listar solicitudes de prorroga",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de prorrogas"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Prorrogas"
+        ],
+        "summary": "Solicitar prorroga de devolucion (solo PRESTATARIO)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "loanId",
+                  "requestedDate",
+                  "reason"
+                ],
+                "properties": {
+                  "loanId": {
+                    "type": "string"
+                  },
+                  "requestedDate": {
+                    "type": "string",
+                    "example": "2026-12-15"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Prorroga solicitada"
+          },
+          "400": {
+            "description": "Datos invalidos"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "409": {
+            "description": "Ya existe prorroga pendiente"
+          }
+        }
+      }
+    },
+    "/extensions/{id}": {
+      "patch": {
+        "tags": [
+          "Prorrogas"
+        ],
+        "summary": "Aprobar o rechazar solicitud de prorroga (solo PRESTAMISTA)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approve"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "responseNote": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Solicitud actualizada"
+          },
+          "400": {
+            "description": "Datos invalidos o ya resuelta"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
+        }
+      }
+    },
+    "/contact": {
+      "post": {
+        "tags": [
+          "Contacto"
+        ],
+        "summary": "Enviar mensaje de soporte",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "subject",
+                  "message"
+                ],
+                "properties": {
+                  "subject": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Mensaje enviado"
+          },
+          "400": {
+            "description": "Error de validacion"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Contacto"
+        ],
+        "summary": "Listar mensajes de soporte enviados por el usuario",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de mensajes"
+          },
+          "401": {
+            "description": "No autenticado"
+          }
+        }
+      }
+    }
+  }
+}
