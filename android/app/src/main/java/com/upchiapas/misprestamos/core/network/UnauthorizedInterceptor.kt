@@ -1,0 +1,25 @@
+package com.upchiapas.misprestamos.core.network
+
+import com.upchiapas.misprestamos.core.session.domain.repository.SessionRepository
+import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.Response
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class UnauthorizedInterceptor @Inject constructor(
+    private val sessionRepository: SessionRepository,
+    private val sessionEventBus: SessionEventBus
+) : Interceptor {
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val response = chain.proceed(chain.request())
+        val isAuthRoute = chain.request().url.encodedPath.contains("/auth/")
+        if (response.code == 401 && !isAuthRoute) {
+            runBlocking { sessionRepository.clearSession() }
+            sessionEventBus.notifyUnauthorized()
+        }
+        return response
+    }
+}
