@@ -26,7 +26,7 @@ android {
         buildConfigField(
             "String",
             "API_BASE_URL",
-            "\"https://mis-prestamos-api.onrender.com/api/v1/\""
+            "\"https://proyecto-integrador-mvp.onrender.com/api/v1/\""
         )
     }
 
