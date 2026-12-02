@@ -20,7 +20,7 @@ class AndroidCameraRepository @Inject constructor(
     }
 
     override fun createTempPhotoUri(): Result<CapturedPhoto> = runCatching {
-        val photosDir = File(context.cacheDir, "photos").apply {
+        val photosDir = File(context.filesDir, "photos").apply {
             if (!exists()) mkdirs()
         }
         val timestamp = System.currentTimeMillis()
@@ -37,6 +37,6 @@ class AndroidCameraRepository @Inject constructor(
     }
 
     override fun releaseResources() {
-        // Sin recursos activos persistentes en cache
+        // Sin recursos activos bloqueados
     }
 }

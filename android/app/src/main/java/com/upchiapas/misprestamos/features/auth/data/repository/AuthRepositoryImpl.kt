@@ -4,6 +4,7 @@ import com.upchiapas.misprestamos.core.database.dao.LoanDao
 import com.upchiapas.misprestamos.core.network.ApiErrorMapper
 import com.upchiapas.misprestamos.core.network.JsonParsers
 import com.upchiapas.misprestamos.core.network.NetworkResult
+import com.upchiapas.misprestamos.core.notifications.DeviceRepository
 import com.upchiapas.misprestamos.core.session.domain.model.UserRole
 import com.upchiapas.misprestamos.core.session.domain.model.UserSession
 import com.upchiapas.misprestamos.core.session.domain.repository.SessionRepository
@@ -24,6 +25,7 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val authApi: AuthApi,
     private val sessionRepository: SessionRepository,
+    private val deviceRepository: DeviceRepository,
     private val loanDao: LoanDao,
     private val apiErrorMapper: ApiErrorMapper,
     private val json: Json
@@ -35,6 +37,7 @@ class AuthRepositoryImpl @Inject constructor(
             val dto = JsonParsers.decodeObject<AuthResponseDto>(json, raw, "data")
             val session = dto.toSession()
             sessionRepository.saveSession(session)
+            deviceRepository.syncCurrentDeviceToken()
             NetworkResult.Success(session)
         } catch (t: Throwable) {
             apiErrorMapper.map(t)
@@ -59,6 +62,7 @@ class AuthRepositoryImpl @Inject constructor(
             val dto = JsonParsers.decodeObject<AuthResponseDto>(json, raw, "data")
             val session = dto.toSession()
             sessionRepository.saveSession(session)
+            deviceRepository.syncCurrentDeviceToken()
             NetworkResult.Success(session)
         } catch (t: Throwable) {
             apiErrorMapper.map(t)
@@ -88,6 +92,8 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun logout(): NetworkResult<Unit> {
+        // Solo desvincula el token de este dispositivo y limpia la sesion local
+        runCatching { deviceRepository.unregisterCurrentDevice() }
         runCatching { authApi.logout() }
         sessionRepository.clearSession()
         loanDao.clearAll()

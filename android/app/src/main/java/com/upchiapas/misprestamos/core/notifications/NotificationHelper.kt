@@ -25,7 +25,18 @@ class NotificationHelper @Inject constructor(
     companion object {
         const val CHANNEL_ID = "mis_prestamos_alerts"
         private const val CHANNEL_NAME = "Alertas de prestamos"
-        private const val CHANNEL_DESCRIPTION = "Recordatorios de devolucion y solicitudes de prorroga"
+        private const val CHANNEL_DESCRIPTION = "Recordatorios de devolucion, prorrogas y actividad multi-usuario"
+    }
+
+    fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
     }
 
     fun ensureChannel() {
@@ -42,14 +53,12 @@ class NotificationHelper @Inject constructor(
     }
 
     @SuppressLint("MissingPermission")
-    fun showNotification(title: String, body: String, notificationId: Int = System.currentTimeMillis().toInt()) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
+    fun showNotification(
+        title: String,
+        body: String,
+        notificationId: Int = System.currentTimeMillis().toInt()
+    ) {
+        if (!hasNotificationPermission()) return
 
         ensureChannel()
 
@@ -76,5 +85,12 @@ class NotificationHelper @Inject constructor(
         runCatching {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
         }
+    }
+
+    fun showTestNotification() {
+        showNotification(
+            title = "Mis Prestamos - Alertas Activas",
+            body = "Notificaciones push y sincronizacion en vivo entre sesiones funcionando correctamente."
+        )
     }
 }

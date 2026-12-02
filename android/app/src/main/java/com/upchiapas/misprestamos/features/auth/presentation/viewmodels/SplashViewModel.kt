@@ -3,6 +3,7 @@ package com.upchiapas.misprestamos.features.auth.presentation.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.upchiapas.misprestamos.core.network.NetworkResult
+import com.upchiapas.misprestamos.core.notifications.DeviceRepository
 import com.upchiapas.misprestamos.core.session.domain.model.UserRole
 import com.upchiapas.misprestamos.core.session.domain.repository.SessionRepository
 import com.upchiapas.misprestamos.features.auth.domain.usecase.GetCurrentUserUseCase
@@ -22,7 +23,8 @@ sealed interface SplashDestination {
 @HiltViewModel
 class SplashViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val deviceRepository: DeviceRepository
 ) : ViewModel() {
 
     private val _destination = MutableStateFlow<SplashDestination>(SplashDestination.Loading)
@@ -42,6 +44,7 @@ class SplashViewModel @Inject constructor(
 
             when (val result = getCurrentUserUseCase()) {
                 is NetworkResult.Success -> {
+                    deviceRepository.syncCurrentDeviceToken()
                     _destination.value = SplashDestination.GoToHome(result.data.role)
                 }
                 is NetworkResult.Error -> {
@@ -49,7 +52,6 @@ class SplashViewModel @Inject constructor(
                         sessionRepository.clearSession()
                         _destination.value = SplashDestination.GoToLogin
                     } else {
-                        // Permite continuar offline usando la sesion guardada
                         _destination.value = SplashDestination.GoToHome(savedSession.role)
                     }
                 }

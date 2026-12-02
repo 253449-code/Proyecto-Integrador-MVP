@@ -5,11 +5,16 @@ import androidx.lifecycle.viewModelScope
 import com.upchiapas.misprestamos.core.hardware.actuator.domain.model.HapticPattern
 import com.upchiapas.misprestamos.core.hardware.actuator.domain.repository.ActuatorRepository
 import com.upchiapas.misprestamos.core.network.NetworkResult
+import com.upchiapas.misprestamos.core.notifications.SyncEventBus
+import com.upchiapas.misprestamos.core.notifications.SyncTopic
+import com.upchiapas.misprestamos.features.contact.domain.model.ContactTicket
+import com.upchiapas.misprestamos.features.contact.domain.usecase.GetContactMessagesUseCase
 import com.upchiapas.misprestamos.features.contact.domain.usecase.SendContactMessageUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -17,6 +22,8 @@ import javax.inject.Inject
 data class ContactUiState(
     val subject: String = "",
     val message: String = "",
+    val tickets: List<ContactTicket> = emptyList(),
+    val isLoadingTickets: Boolean = false,
     val isSending: Boolean = false,
     val errorMessage: String? = null,
     val successMessage: String? = null
@@ -25,11 +32,27 @@ data class ContactUiState(
 @HiltViewModel
 class ContactViewModel @Inject constructor(
     private val sendContactMessageUseCase: SendContactMessageUseCase,
-    private val actuatorRepository: ActuatorRepository
+    private val getContactMessagesUseCase: GetContactMessagesUseCase,
+    private val actuatorRepository: ActuatorRepository,
+    private val syncEventBus: SyncEventBus
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ContactUiState())
     val uiState: StateFlow<ContactUiState> = _uiState.asStateFlow()
+    private var silentSyncInProgress = false
+
+    init {
+        loadMessages()
+        observeRealtimeEvents()
+    }
+
+    private fun observeRealtimeEvents() {
+        viewModelScope.launch {
+            syncEventBus.events
+                .filter { it == SyncTopic.SUPPORT || it == SyncTopic.ALL }
+                .collect { loadMessagesSilently() }
+        }
+    }
 
     fun onSubjectChange(value: String) {
         _uiState.update { it.copy(subject = value, errorMessage = null) }
@@ -37,6 +60,41 @@ class ContactViewModel @Inject constructor(
 
     fun onMessageChange(value: String) {
         _uiState.update { it.copy(message = value, errorMessage = null) }
+    }
+
+    fun loadMessages() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingTickets = true) }
+            when (val result = getContactMessagesUseCase()) {
+                is NetworkResult.Success -> {
+                    _uiState.update {
+                        it.copy(isLoadingTickets = false, tickets = result.data)
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update { it.copy(isLoadingTickets = false) }
+                }
+            }
+        }
+    }
+
+    fun loadMessagesSilently() {
+        if (silentSyncInProgress || _uiState.value.isLoadingTickets) return
+        viewModelScope.launch {
+            silentSyncInProgress = true
+            try {
+                when (val result = getContactMessagesUseCase()) {
+                    is NetworkResult.Success -> {
+                        _uiState.update { it.copy(tickets = result.data) }
+                    }
+                    is NetworkResult.Error -> {
+                        // Sin interrupcion en polling silencioso
+                    }
+                }
+            } finally {
+                silentSyncInProgress = false
+            }
+        }
     }
 
     fun send() {
@@ -52,8 +110,15 @@ class ContactViewModel @Inject constructor(
                 is NetworkResult.Success -> {
                     actuatorRepository.trigger(HapticPattern.SinglePulse(50L))
                     _uiState.update {
-                        ContactUiState(successMessage = "Mensaje enviado correctamente")
+                        it.copy(
+                            subject = "",
+                            message = "",
+                            isSending = false,
+                            successMessage = "Mensaje enviado correctamente"
+                        )
                     }
+                    syncEventBus.emit(SyncTopic.SUPPORT)
+                    loadMessages()
                 }
                 is NetworkResult.Error -> {
                     _uiState.update { it.copy(isSending = false, errorMessage = result.message) }
