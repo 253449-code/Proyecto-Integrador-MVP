@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1055845958670",
+    "project_id": "mis-prestamos-b77b5",
+    "storage_bucket": "mis-prestamos-b77b5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1055845958670:android:6d23a413fc7dbd804b285f",
+        "android_client_info": {
+          "package_name": "com.upchiapas.misprestamos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDcVNDnm11FiG2iv65iEUooNA1kYpe_y0o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

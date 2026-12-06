@@ -1,0 +1,461 @@
+﻿===== app/src/main/AndroidManifest.xml =====
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+    <application
+        android:name=".MisPrestamosApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MisPrestamosMVP">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MisPrestamosMVP"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <service
+            android:name=".core.notifications.MisPrestamosMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>
+===== app/src/main/java/com/upchiapas/misprestamos/MisPrestamosApp.kt =====
+package com.upchiapas.misprestamos
+
+import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
+
+@HiltAndroidApp
+class MisPrestamosApp : Application()
+===== app/src/main/java/com/upchiapas/misprestamos/MainActivity.kt =====
+package com.upchiapas.misprestamos
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import com.upchiapas.misprestamos.core.navigation.MainAppScreen
+import com.upchiapas.misprestamos.ui.theme.MisPrestamosTheme
+import dagger.hilt.android.AndroidEntryPoint
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            MisPrestamosTheme {
+                MainAppScreen()
+            }
+        }
+    }
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\DeviceApi.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import okhttp3.ResponseBody
+import retrofit2.Response
+import retrofit2.http.Body
+import retrofit2.http.DELETE
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+interface DeviceApi {
+
+    @POST("devices")
+    suspend fun registerDevice(@Body request: RegisterDeviceRequestDto): Response<ResponseBody>
+
+    @DELETE("devices/{token}")
+    suspend fun unregisterDevice(@Path("token") token: String): Response<ResponseBody>
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\DeviceDtos.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class RegisterDeviceRequestDto(
+    val token: String,
+    val platform: String = "android"
+)
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\DeviceRepository.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import com.upchiapas.misprestamos.core.network.NetworkResult
+
+interface DeviceRepository {
+    suspend fun syncCurrentDeviceToken(): NetworkResult<Unit>
+    suspend fun registerSpecificToken(token: String): NetworkResult<Unit>
+    suspend fun unregisterCurrentDevice(): NetworkResult<Unit>
+    fun getSavedFcmToken(): String?
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\DeviceRepositoryImpl.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import android.content.Context
+import android.util.Log
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import com.upchiapas.misprestamos.core.network.ApiErrorMapper
+import com.upchiapas.misprestamos.core.network.NetworkResult
+import com.upchiapas.misprestamos.core.session.domain.repository.SessionRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import retrofit2.HttpException
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.coroutines.resume
+
+@Singleton
+class DeviceRepositoryImpl @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val deviceApi: DeviceApi,
+    private val sessionRepository: SessionRepository,
+    private val apiErrorMapper: ApiErrorMapper
+) : DeviceRepository {
+
+    private val prefs by lazy {
+        context.getSharedPreferences("mis_prestamos_fcm", Context.MODE_PRIVATE)
+    }
+
+    override fun getSavedFcmToken(): String? {
+        return prefs.getString(KEY_FCM_TOKEN, null)?.takeIf { it.isNotBlank() }
+    }
+
+    override suspend fun syncCurrentDeviceToken(): NetworkResult<Unit> {
+        val token = fetchFirebaseToken() ?: getSavedFcmToken()
+            ?: return NetworkResult.Success(Unit)
+        return registerSpecificToken(token)
+    }
+
+    override suspend fun registerSpecificToken(token: String): NetworkResult<Unit> {
+        val cleanToken = token.trim()
+        if (cleanToken.isBlank()) return NetworkResult.Success(Unit)
+
+        prefs.edit().putString(KEY_FCM_TOKEN, cleanToken).apply()
+
+        val authToken = sessionRepository.getToken()
+        if (authToken.isNullOrBlank()) {
+            return NetworkResult.Success(Unit)
+        }
+
+        return try {
+            val response = deviceApi.registerDevice(
+                RegisterDeviceRequestDto(token = cleanToken, platform = "android")
+            )
+            if (!response.isSuccessful) {
+                throw HttpException(response)
+            }
+            NetworkResult.Success(Unit)
+        } catch (t: Throwable) {
+            Log.w(TAG, "No se pudo sincronizar token FCM con el servidor: ${t.message}")
+            apiErrorMapper.map(t)
+        }
+    }
+
+    override suspend fun unregisterCurrentDevice(): NetworkResult<Unit> {
+        // Aislamiento multi-sesion: solo desvincula el token de ESTE dispositivo
+        // para no afectar otras sesiones activas en otros telefonos.
+        val savedToken = getSavedFcmToken()
+        return try {
+            if (!savedToken.isNullOrBlank()) {
+                runCatching { deviceApi.unregisterDevice(savedToken) }
+            }
+            prefs.edit().remove(KEY_FCM_TOKEN).apply()
+            NetworkResult.Success(Unit)
+        } catch (t: Throwable) {
+            apiErrorMapper.map(t)
+        }
+    }
+
+    private suspend fun fetchFirebaseToken(): String? {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            return null
+        }
+        return suspendCancellableCoroutine { continuation ->
+            runCatching {
+                FirebaseMessaging.getInstance().token
+                    .addOnCompleteListener { task ->
+                        if (continuation.isActive) {
+                            val token = if (task.isSuccessful) task.result else null
+                            continuation.resume(token)
+                        }
+                    }
+            }.onFailure {
+                if (continuation.isActive) {
+                    continuation.resume(null)
+                }
+            }
+        }
+    }
+
+    companion object {
+        private const val TAG = "DeviceRepository"
+        private const val KEY_FCM_TOKEN = "fcm_token"
+    }
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\MisPrestamosMessagingService.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import android.util.Log
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import com.upchiapas.misprestamos.core.hardware.actuator.domain.model.HapticPattern
+import com.upchiapas.misprestamos.core.hardware.actuator.domain.repository.ActuatorRepository
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class MisPrestamosMessagingService : FirebaseMessagingService() {
+
+    @Inject
+    lateinit var notificationHelper: NotificationHelper
+
+    @Inject
+    lateinit var deviceRepository: DeviceRepository
+
+    @Inject
+    lateinit var actuatorRepository: ActuatorRepository
+
+    @Inject
+    lateinit var syncEventBus: SyncEventBus
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    override fun onNewToken(token: String) {
+        super.onNewToken(token)
+        Log.d(TAG, "FCM token actualizado")
+        serviceScope.launch {
+            deviceRepository.registerSpecificToken(token)
+        }
+    }
+
+    override fun onMessageReceived(message: RemoteMessage) {
+        super.onMessageReceived(message)
+        val title = message.notification?.title
+            ?: message.data["title"]
+            ?: "Mis Prestamos"
+        val body = message.notification?.body
+            ?: message.data["body"]
+            ?: "Tienes una actualizacion en tus prestamos"
+
+        // 1. Notificacion del sistema
+        notificationHelper.showNotification(title = title, body = body)
+
+        // 2. Retroalimentacion haptica (hardware del telefono)
+        runCatching {
+            actuatorRepository.trigger(HapticPattern.SinglePulse(80L))
+        }
+
+        // 3. Sincronizacion reactiva en tiempo real para las pantallas activas
+        val topic = when (message.data["type"]?.uppercase()) {
+            "LOAN_CREATED", "LOAN_UPDATED", "LOAN_RETURNED", "LOAN_DELETED" -> SyncTopic.LOANS
+            "EXTENSION_REQUESTED", "EXTENSION_APPROVED", "EXTENSION_REJECTED" -> SyncTopic.EXTENSIONS
+            "SUPPORT_MESSAGE", "CONTACT_REPLY" -> SyncTopic.SUPPORT
+            else -> SyncTopic.ALL
+        }
+        syncEventBus.emit(topic)
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val TAG = "MisPrestamosFCM"
+    }
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\NotificationHelper.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.upchiapas.misprestamos.MainActivity
+import com.upchiapas.misprestamos.R
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class NotificationHelper @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) {
+    companion object {
+        const val CHANNEL_ID = "mis_prestamos_alerts"
+        private const val CHANNEL_NAME = "Alertas de prestamos"
+        private const val CHANNEL_DESCRIPTION = "Recordatorios de devolucion, prorrogas y actividad multi-usuario"
+    }
+
+    fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    fun ensureChannel() {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            CHANNEL_NAME,
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = CHANNEL_DESCRIPTION
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    @SuppressLint("MissingPermission")
+    fun showNotification(
+        title: String,
+        body: String,
+        notificationId: Int = System.currentTimeMillis().toInt()
+    ) {
+        if (!hasNotificationPermission()) return
+
+        ensureChannel()
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            notificationId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        }
+    }
+
+    fun showTestNotification() {
+        showNotification(
+            title = "Mis Prestamos - Alertas Activas",
+            body = "Notificaciones push y sincronizacion en vivo entre sesiones funcionando correctamente."
+        )
+    }
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\NotificationsModule.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import com.upchiapas.misprestamos.core.di.MisPrestamosRetrofit
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import retrofit2.Retrofit
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class NotificationsModule {
+
+    @Binds
+    @Singleton
+    abstract fun bindDeviceRepository(impl: DeviceRepositoryImpl): DeviceRepository
+
+    companion object {
+        @Provides
+        @Singleton
+        fun provideDeviceApi(@MisPrestamosRetrofit retrofit: Retrofit): DeviceApi {
+            return retrofit.create(DeviceApi::class.java)
+        }
+    }
+}
+===== C:\Users\aaron\Downloads\proyectointegrador\proyectointegrador\android\app\src\main\java\com\upchiapas\misprestamos\core\notifications\SyncEventBus.kt =====
+package com.upchiapas.misprestamos.core.notifications
+
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class SyncTopic {
+    LOANS,
+    EXTENSIONS,
+    SUPPORT,
+    HISTORY,
+    ALL
+}
+
+@Singleton
+class SyncEventBus @Inject constructor() {
+    private val _events = MutableSharedFlow<SyncTopic>(extraBufferCapacity = 16)
+    val events: SharedFlow<SyncTopic> = _events.asSharedFlow()
+
+    fun emit(topic: SyncTopic) {
+        _events.tryEmit(topic)
+    }
+}

@@ -1,6 +1,7 @@
 package com.upchiapas.misprestamos.core.notifications
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
@@ -25,6 +26,9 @@ class DeviceRepositoryImpl @Inject constructor(
     private val prefs by lazy {
         context.getSharedPreferences("mis_prestamos_fcm", Context.MODE_PRIVATE)
     }
+
+    private val isDebuggable: Boolean
+        get() = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 
     override fun getSavedFcmToken(): String? {
         return prefs.getString(KEY_FCM_TOKEN, null)?.takeIf { it.isNotBlank() }
@@ -78,6 +82,7 @@ class DeviceRepositoryImpl @Inject constructor(
 
     private suspend fun fetchFirebaseToken(): String? {
         if (FirebaseApp.getApps(context).isEmpty()) {
+            Log.w(TAG, "FirebaseApp no inicializado; verifica app/google-services.json")
             return null
         }
         return suspendCancellableCoroutine { continuation ->
@@ -86,6 +91,13 @@ class DeviceRepositoryImpl @Inject constructor(
                     .addOnCompleteListener { task ->
                         if (continuation.isActive) {
                             val token = if (task.isSuccessful) task.result else null
+                            if (isDebuggable) {
+                                if (!token.isNullOrBlank()) {
+                                    Log.d(TAG, "FCM_TOKEN: $token")
+                                } else {
+                                    Log.w(TAG, "No se pudo obtener FCM_TOKEN: ${task.exception?.message}")
+                                }
+                            }
                             continuation.resume(token)
                         }
                     }
