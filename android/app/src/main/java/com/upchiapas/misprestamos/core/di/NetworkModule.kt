@@ -2,7 +2,10 @@ package com.upchiapas.misprestamos.core.di
 
 import com.upchiapas.misprestamos.BuildConfig
 import com.upchiapas.misprestamos.core.network.AuthInterceptor
+import com.upchiapas.misprestamos.core.network.MediaUploadRepository
+import com.upchiapas.misprestamos.core.network.MediaUploadRepositoryImpl
 import com.upchiapas.misprestamos.core.network.UnauthorizedInterceptor
+import com.upchiapas.misprestamos.core.network.UploadApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -67,4 +70,16 @@ object NetworkModule {
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()
     }
+
+    @Provides
+    @Singleton
+    fun provideUploadApi(@MisPrestamosRetrofit retrofit: Retrofit): UploadApi {
+        return retrofit.create(UploadApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideMediaUploadRepository(
+        impl: MediaUploadRepositoryImpl
+    ): MediaUploadRepository = impl
 }

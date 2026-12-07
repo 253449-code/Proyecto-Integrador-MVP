@@ -13,11 +13,14 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface LoanApi {
 
     @GET("loans")
-    suspend fun getLoans(): JsonElement
+    suspend fun getLoans(
+        @Query("includeReturned") includeReturned: Boolean = true
+    ): JsonElement
 
     @GET("loans/{id}")
     suspend fun getLoanById(@Path("id") id: String): JsonElement

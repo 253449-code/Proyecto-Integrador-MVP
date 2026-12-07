@@ -20,6 +20,8 @@ data class LoanEntity(
     val photoUri: String?,
     val latitude: Double?,
     val longitude: Double?,
+    val returnLatitude: Double? = null,
+    val returnLongitude: Double? = null,
     val notes: String,
     val createdAtMillis: Long
 )

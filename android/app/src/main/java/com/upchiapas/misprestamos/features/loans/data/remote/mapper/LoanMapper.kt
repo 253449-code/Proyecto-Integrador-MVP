@@ -18,11 +18,13 @@ fun LoanDto.toDomain(): Loan {
         loanDate = JsonParsers.parseLocalDate(loanDate),
         promisedReturnDate = JsonParsers.parseLocalDate(promisedReturnDate),
         actualReturnDate = JsonParsers.parseOptionalLocalDate(actualReturnDate),
-        photoUri = photoUri,
+        photoUri = JsonParsers.resolveMediaUrl(photoUri),
         latitude = latitude,
         longitude = longitude,
         notes = notes,
-        createdAtMillis = JsonParsers.parseTimestampMillis(createdAt, createdAtMillis)
+        createdAtMillis = JsonParsers.parseTimestampMillis(createdAt, createdAtMillis),
+        returnLatitude = returnLatitude,
+        returnLongitude = returnLongitude
     )
 }
 
@@ -42,6 +44,8 @@ fun Loan.toEntity(): LoanEntity {
         photoUri = photoUri,
         latitude = latitude,
         longitude = longitude,
+        returnLatitude = returnLatitude,
+        returnLongitude = returnLongitude,
         notes = notes,
         createdAtMillis = createdAtMillis
     )
@@ -64,6 +68,8 @@ fun LoanEntity.toDomain(): Loan {
         latitude = latitude,
         longitude = longitude,
         notes = notes,
-        createdAtMillis = createdAtMillis
+        createdAtMillis = createdAtMillis,
+        returnLatitude = returnLatitude,
+        returnLongitude = returnLongitude
     )
 }

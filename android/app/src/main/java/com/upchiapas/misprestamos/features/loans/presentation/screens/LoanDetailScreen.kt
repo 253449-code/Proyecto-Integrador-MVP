@@ -128,8 +128,10 @@ fun LoanDetailScreen(
                 actions = {
                     val loan = state.loan
                     if (loan != null && state.userRole == UserRole.PRESTAMISTA) {
-                        IconButton(onClick = { onEditLoan(loan.id) }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Editar")
+                        if (loan.status() != LoanStatus.DEVUELTO) {
+                            IconButton(onClick = { onEditLoan(loan.id) }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar")
+                            }
                         }
                         IconButton(onClick = { showDeleteConfirm = true }) {
                             Icon(Icons.Default.Delete, contentDescription = "Eliminar")
@@ -222,6 +224,12 @@ fun LoanDetailScreen(
                                 DetailRow(
                                     "Ubicacion",
                                     "%.5f, %.5f".format(loan.latitude, loan.longitude)
+                                )
+                            }
+                            if (loan.returnLatitude != null && loan.returnLongitude != null) {
+                                DetailRow(
+                                    "Ubicacion de devolucion",
+                                    "%.5f, %.5f".format(loan.returnLatitude, loan.returnLongitude)
                                 )
                             }
                             if (loan.notes.isNotBlank()) {

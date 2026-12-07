@@ -74,6 +74,40 @@ async function initDatabase() {
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       subject TEXT NOT NULL,
       message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'ENVIADO',
+      response TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await pool.query(`
+    ALTER TABLE contact_messages
+    ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'ENVIADO';
+  `);
+
+  await pool.query(`
+    ALTER TABLE contact_messages
+    ADD COLUMN IF NOT EXISTS response TEXT;
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS catalog_items (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'General',
+      condition TEXT NOT NULL DEFAULT 'Buen estado',
+      specifications TEXT NOT NULL,
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      owner_name TEXT NOT NULL,
+      owner_email TEXT NOT NULL,
+      photo_uri TEXT,
+      location_label TEXT,
+      latitude DOUBLE PRECISION,
+      longitude DOUBLE PRECISION,
+      availability TEXT NOT NULL DEFAULT 'AVAILABLE' CHECK (availability IN ('AVAILABLE', 'REQUESTED', 'ON_LOAN')),
+      requested_by_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      requested_by_email TEXT,
+      reception_status TEXT NOT NULL DEFAULT 'PENDING' CHECK (reception_status IN ('PENDING', 'CONFIRMED')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
@@ -88,6 +122,14 @@ async function initDatabase() {
 
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id);
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_catalog_owner_id ON catalog_items(owner_id);
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_catalog_availability ON catalog_items(availability);
   `);
 }
 

@@ -34,6 +34,10 @@ data class LoanDto(
     val photoUri: String? = null,
     val latitude: Double? = null,
     val longitude: Double? = null,
+    @JsonNames("return_latitude")
+    val returnLatitude: Double? = null,
+    @JsonNames("return_longitude")
+    val returnLongitude: Double? = null,
     @JsonNames("notas")
     val notes: String = "",
     @JsonNames("created_at", "createdAt")

@@ -47,8 +47,18 @@ class MisPrestamosMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: "Tienes una actualizacion en tus prestamos"
 
+        val targetScreen = message.data["targetScreen"]
+        val loanId = message.data["loanId"]
+        val extensionId = message.data["extensionId"]
+
         // 1. Notificacion del sistema
-        notificationHelper.showNotification(title = title, body = body)
+        notificationHelper.showNotification(
+            title = title,
+            body = body,
+            targetScreen = targetScreen,
+            loanId = loanId,
+            extensionId = extensionId
+        )
 
         // 2. Retroalimentacion haptica (hardware del telefono)
         runCatching {
@@ -60,6 +70,7 @@ class MisPrestamosMessagingService : FirebaseMessagingService() {
             "LOAN_CREATED", "LOAN_UPDATED", "LOAN_RETURNED", "LOAN_DELETED" -> SyncTopic.LOANS
             "EXTENSION_REQUESTED", "EXTENSION_APPROVED", "EXTENSION_REJECTED" -> SyncTopic.EXTENSIONS
             "SUPPORT_MESSAGE", "CONTACT_REPLY" -> SyncTopic.SUPPORT
+            "CATALOG_REQUESTED", "CATALOG_APPROVED", "CATALOG_REJECTED", "CATALOG_RECEPTION_CONFIRMED" -> SyncTopic.CATALOG
             else -> SyncTopic.ALL
         }
         syncEventBus.emit(topic)

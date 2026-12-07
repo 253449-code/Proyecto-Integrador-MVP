@@ -15,6 +15,9 @@ function getFirebaseMessaging() {
 
     if (env.firebaseServiceAccountJson) {
       const parsed = JSON.parse(env.firebaseServiceAccountJson);
+      if (parsed && typeof parsed.private_key === "string") {
+        parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
+      }
       credential = admin.credential.cert(parsed);
     } else if (env.firebaseProjectId && env.firebaseClientEmail && env.firebasePrivateKey) {
       credential = admin.credential.cert({

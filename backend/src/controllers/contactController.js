@@ -22,9 +22,9 @@ async function createContactMessage(req, res, next) {
 
     const ticketId = crypto.randomUUID();
     const result = await pool.query(
-      `INSERT INTO contact_messages (id, user_id, subject, message)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, user_id, subject, message, created_at`,
+      `INSERT INTO contact_messages (id, user_id, subject, message, status)
+       VALUES ($1, $2, $3, $4, 'ENVIADO')
+       RETURNING id, user_id, subject, message, status, response, created_at`,
       [ticketId, req.user.id, subject.trim(), message.trim()]
     );
 
@@ -36,6 +36,8 @@ async function createContactMessage(req, res, next) {
         userId: row.user_id,
         subject: row.subject,
         message: row.message,
+        status: row.status || "ENVIADO",
+        response: row.response || null,
         createdAtMillis: new Date(row.created_at).getTime()
       }
     });
@@ -47,7 +49,7 @@ async function createContactMessage(req, res, next) {
 async function getMyContactMessages(req, res, next) {
   try {
     const result = await pool.query(
-      `SELECT id, user_id, subject, message, created_at
+      `SELECT id, user_id, subject, message, status, response, created_at
        FROM contact_messages
        WHERE user_id = $1
        ORDER BY created_at DESC`,
@@ -59,6 +61,8 @@ async function getMyContactMessages(req, res, next) {
       userId: row.user_id,
       subject: row.subject,
       message: row.message,
+      status: row.status || "ENVIADO",
+      response: row.response || null,
       createdAtMillis: new Date(row.created_at).getTime()
     }));
 

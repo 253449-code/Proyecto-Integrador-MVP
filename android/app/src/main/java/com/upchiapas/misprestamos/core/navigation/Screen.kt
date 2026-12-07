@@ -16,5 +16,6 @@ sealed class Screen(val route: String) {
     }
     data object Extensions : Screen("extensions")
     data object History : Screen("history")
+    data object Catalog : Screen("catalog")
     data object Contact : Screen("contact")
 }

@@ -177,8 +177,26 @@ async function getMe(req, res, next) {
   }
 }
 
+async function logout(req, res, next) {
+  try {
+    const token = req.body && req.body.token;
+    if (isNonEmptyString(token)) {
+      await pool.query(
+        "DELETE FROM devices WHERE user_id = $1 AND fcm_token = $2",
+        [req.user.id, token.trim()]
+      );
+    }
+    return res.status(200).json({
+      message: "Sesion cerrada correctamente"
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   register,
   login,
-  getMe
+  getMe,
+  logout
 };

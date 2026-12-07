@@ -1,10 +1,12 @@
 package com.upchiapas.misprestamos.core.network
 
+import com.upchiapas.misprestamos.BuildConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
+import java.net.URI
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -91,5 +93,15 @@ object JsonParsers {
                     .toEpochMilli()
             }
             .getOrElse { System.currentTimeMillis() }
+    }
+
+    fun resolveMediaUrl(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        if (!trimmed.startsWith("/")) return trimmed
+        return runCatching {
+            val base = URI(BuildConfig.API_BASE_URL)
+            val portPart = if (base.port != -1) ":${base.port}" else ""
+            "${base.scheme}://${base.host}$portPart$trimmed"
+        }.getOrElse { trimmed }
     }
 }

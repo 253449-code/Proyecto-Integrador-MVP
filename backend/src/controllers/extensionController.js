@@ -153,6 +153,7 @@ async function requestExtension(req, res, next) {
 }
 
 async function respondExtension(req, res, next) {
+  let client;
   try {
     const { id } = req.params;
     const { approve, responseNote } = req.body || {};
@@ -164,15 +165,20 @@ async function respondExtension(req, res, next) {
       });
     }
 
-    const extResult = await pool.query(
+    client = await pool.connect();
+    await client.query("BEGIN");
+
+    const extResult = await client.query(
       `SELECT e.*, l.lender_id, l.item_name, l.actual_return_date
        FROM loan_extensions e
        INNER JOIN loans l ON l.id = e.loan_id
-       WHERE e.id = $1`,
+       WHERE e.id = $1
+       FOR UPDATE`,
       [id]
     );
 
     if (extResult.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({
         message: "Solicitud de prorroga no encontrada",
         error: "NOT_FOUND"
@@ -181,6 +187,7 @@ async function respondExtension(req, res, next) {
 
     const existing = extResult.rows[0];
     if (existing.lender_id !== req.user.id) {
+      await client.query("ROLLBACK");
       return res.status(403).json({
         message: "Solo el prestamista propietario puede responder esta solicitud",
         error: "FORBIDDEN"
@@ -188,6 +195,7 @@ async function respondExtension(req, res, next) {
     }
 
     if (existing.status !== "PENDIENTE") {
+      await client.query("ROLLBACK");
       return res.status(400).json({
         message: "Esta solicitud de prorroga ya fue resuelta",
         error: "EXTENSION_ALREADY_RESOLVED"
@@ -195,6 +203,7 @@ async function respondExtension(req, res, next) {
     }
 
     if (existing.actual_return_date !== null) {
+      await client.query("ROLLBACK");
       return res.status(400).json({
         message: "El prestamo asociado ya fue devuelto",
         error: "LOAN_ALREADY_RETURNED"
@@ -204,22 +213,22 @@ async function respondExtension(req, res, next) {
     const nextStatus = approve ? "APROBADA" : "RECHAZADA";
     const cleanNote = isNonEmptyString(responseNote) ? responseNote.trim() : null;
 
-    await pool.query(
+    await client.query(
       "UPDATE loan_extensions SET status = $1, response_note = $2 WHERE id = $3",
       [nextStatus, cleanNote, id]
     );
 
     if (approve) {
-      await pool.query(
+      await client.query(
         "UPDATE loans SET promised_return_date = $1 WHERE id = $2",
         [normalizeDateField(existing.requested_date), existing.loan_id]
       );
     }
 
-    const updatedExtResult = await pool.query(`${BASE_EXTENSION_SELECT} WHERE e.id = $1`, [id]);
+    const updatedExtResult = await client.query(`${BASE_EXTENSION_SELECT} WHERE e.id = $1`, [id]);
     const extension = mapExtensionRow(updatedExtResult.rows[0]);
 
-    const updatedLoanResult = await pool.query(
+    const updatedLoanResult = await client.query(
       `SELECT l.*, u.full_name AS lender_name
        FROM loans l
        INNER JOIN users u ON u.id = l.lender_id
@@ -227,6 +236,8 @@ async function respondExtension(req, res, next) {
       [existing.loan_id]
     );
     const loan = mapLoanRow(updatedLoanResult.rows[0]);
+
+    await client.query("COMMIT");
 
     const title = approve ? "Prorroga aprobada" : "Prorroga rechazada";
     const body = approve
@@ -242,7 +253,18 @@ async function respondExtension(req, res, next) {
 
     return res.status(200).json({ extension, loan });
   } catch (error) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (_rollbackError) {
+        // Ignore rollback failure
+      }
+    }
     return next(error);
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 }
 

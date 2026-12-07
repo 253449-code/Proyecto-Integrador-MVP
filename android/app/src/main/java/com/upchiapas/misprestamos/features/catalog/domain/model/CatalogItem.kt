@@ -35,7 +35,10 @@ data class CatalogItem(
     val longitude: Double? = null,
     val availability: CatalogAvailability = CatalogAvailability.AVAILABLE,
     val requestedByEmail: String? = null,
-    val receptionStatus: ReceptionStatus = ReceptionStatus.PENDING
+    val receptionStatus: ReceptionStatus = ReceptionStatus.PENDING,
+    val ownerId: String = "",
+    val requestedById: String? = null,
+    val createdAtMillis: Long = System.currentTimeMillis()
 ) {
     fun canBeRequestedBy(currentUserEmail: String?): Boolean {
         val normalizedUser = currentUserEmail?.trim()?.lowercase() ?: return false

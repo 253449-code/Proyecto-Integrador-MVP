@@ -51,7 +51,7 @@ class HistoryRepositoryImpl @Inject constructor(
     override suspend fun getStatistics(): NetworkResult<LoanStatistics> {
         return try {
             val raw = historyApi.getStatistics()
-            val dto = JsonParsers.decodeObject<LoanStatisticsDto>(json, raw, "statistics", "data")
+            val dto = JsonParsers.decodeObject<LoanStatisticsDto>(json, raw, "stats", "statistics", "data")
             NetworkResult.Success(dto.toDomain())
         } catch (t: Throwable) {
             val cached = loanDao.getAllLoansOnce().map { it.toDomain() }

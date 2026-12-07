@@ -1,5 +1,6 @@
 package com.upchiapas.misprestamos.features.auth.data.repository
 
+import com.upchiapas.misprestamos.core.database.dao.CatalogDao
 import com.upchiapas.misprestamos.core.database.dao.LoanDao
 import com.upchiapas.misprestamos.core.network.ApiErrorMapper
 import com.upchiapas.misprestamos.core.network.JsonParsers
@@ -27,6 +28,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val deviceRepository: DeviceRepository,
     private val loanDao: LoanDao,
+    private val catalogDao: CatalogDao,
     private val apiErrorMapper: ApiErrorMapper,
     private val json: Json
 ) : AuthRepository {
@@ -36,6 +38,11 @@ class AuthRepositoryImpl @Inject constructor(
             val raw = authApi.login(LoginRequestDto(email = email.trim(), password = password))
             val dto = JsonParsers.decodeObject<AuthResponseDto>(json, raw, "data")
             val session = dto.toSession()
+            val previousUserId = sessionRepository.getSession()?.userId
+            if (previousUserId != null && previousUserId != session.userId) {
+                loanDao.clearAll()
+                catalogDao.clearAll()
+            }
             sessionRepository.saveSession(session)
             deviceRepository.syncCurrentDeviceToken()
             NetworkResult.Success(session)
@@ -61,6 +68,11 @@ class AuthRepositoryImpl @Inject constructor(
             )
             val dto = JsonParsers.decodeObject<AuthResponseDto>(json, raw, "data")
             val session = dto.toSession()
+            val previousUserId = sessionRepository.getSession()?.userId
+            if (previousUserId != null && previousUserId != session.userId) {
+                loanDao.clearAll()
+                catalogDao.clearAll()
+            }
             sessionRepository.saveSession(session)
             deviceRepository.syncCurrentDeviceToken()
             NetworkResult.Success(session)
@@ -97,6 +109,7 @@ class AuthRepositoryImpl @Inject constructor(
         runCatching { authApi.logout() }
         sessionRepository.clearSession()
         loanDao.clearAll()
+        catalogDao.clearAll()
         return NetworkResult.Success(Unit)
     }
 }

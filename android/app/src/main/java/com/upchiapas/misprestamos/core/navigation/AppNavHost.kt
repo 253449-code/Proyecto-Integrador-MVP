@@ -11,6 +11,7 @@ import com.upchiapas.misprestamos.core.session.domain.model.UserRole
 import com.upchiapas.misprestamos.features.auth.presentation.screens.LoginScreen
 import com.upchiapas.misprestamos.features.auth.presentation.screens.RegisterScreen
 import com.upchiapas.misprestamos.features.auth.presentation.screens.SplashScreen
+import com.upchiapas.misprestamos.features.catalog.presentation.screens.CatalogScreen
 import com.upchiapas.misprestamos.features.contact.presentation.screens.ContactScreen
 import com.upchiapas.misprestamos.features.extensions.presentation.screens.ExtensionsScreen
 import com.upchiapas.misprestamos.features.history.presentation.screens.HistoryScreen
@@ -121,6 +122,10 @@ fun AppNavHost(
             HistoryScreen(
                 onLoanClick = { id -> navController.navigate(Screen.LoanDetail.createRoute(id)) }
             )
+        }
+
+        composable(Screen.Catalog.route) {
+            CatalogScreen()
         }
 
         composable(Screen.Contact.route) {

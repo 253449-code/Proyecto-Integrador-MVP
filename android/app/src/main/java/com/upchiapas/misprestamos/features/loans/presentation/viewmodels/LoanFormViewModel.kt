@@ -8,6 +8,8 @@ import com.upchiapas.misprestamos.core.hardware.actuator.domain.repository.Actua
 import com.upchiapas.misprestamos.core.hardware.camera.domain.repository.CameraRepository
 import com.upchiapas.misprestamos.core.hardware.gps.domain.repository.GpsRepository
 import com.upchiapas.misprestamos.core.network.NetworkResult
+import com.upchiapas.misprestamos.core.notifications.SyncEventBus
+import com.upchiapas.misprestamos.core.notifications.SyncTopic
 import com.upchiapas.misprestamos.features.loans.domain.usecase.CreateLoanUseCase
 import com.upchiapas.misprestamos.features.loans.domain.usecase.GetLoanByIdUseCase
 import com.upchiapas.misprestamos.features.loans.domain.usecase.UpdateLoanUseCase
@@ -15,9 +17,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -49,7 +52,8 @@ class LoanFormViewModel @Inject constructor(
     private val updateLoanUseCase: UpdateLoanUseCase,
     private val cameraRepository: CameraRepository,
     private val gpsRepository: GpsRepository,
-    private val actuatorRepository: ActuatorRepository
+    private val actuatorRepository: ActuatorRepository,
+    private val syncEventBus: SyncEventBus
 ) : ViewModel() {
 
     private val editingLoanId: String? = savedStateHandle.get<String>("loanId")?.takeIf { it.isNotBlank() }
@@ -121,7 +125,18 @@ class LoanFormViewModel @Inject constructor(
     fun captureCurrentLocation() {
         viewModelScope.launch {
             _uiState.update { it.copy(isCapturingLocation = true, errorMessage = null) }
-            val result = gpsRepository.observeLocation(intervalMillis = 1500L).first()
+            val result = withTimeoutOrNull(12_000L) {
+                gpsRepository.observeLocation(intervalMillis = 1500L).firstOrNull()
+            }
+            if (result == null) {
+                _uiState.update {
+                    it.copy(
+                        isCapturingLocation = false,
+                        errorMessage = "No se pudo obtener la senal GPS a tiempo"
+                    )
+                }
+                return@launch
+            }
             result.fold(
                 onSuccess = { point ->
                     _uiState.update {
@@ -196,6 +211,7 @@ class LoanFormViewModel @Inject constructor(
             when (result) {
                 is NetworkResult.Success -> {
                     actuatorRepository.trigger(HapticPattern.SinglePulse(60L))
+                    syncEventBus.emit(SyncTopic.LOANS)
                     _uiState.update { it.copy(isLoading = false, savedSuccessfully = true) }
                 }
                 is NetworkResult.Error -> {

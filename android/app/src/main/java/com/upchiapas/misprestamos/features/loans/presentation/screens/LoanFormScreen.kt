@@ -64,6 +64,7 @@ fun LoanFormScreen(
     viewModel: LoanFormViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showLoanDatePicker by remember { mutableStateOf(false) }
     var showReturnDatePicker by remember { mutableStateOf(false) }
     var pendingPhotoUri by remember { mutableStateOf<String?>(null) }
 
@@ -99,6 +100,40 @@ fun LoanFormScreen(
             permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
         if (granted) {
             viewModel.captureCurrentLocation()
+        }
+    }
+
+    if (showLoanDatePicker) {
+        val initialMillis = state.loanDate
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+
+        DatePickerDialog(
+            onDismissRequest = { showLoanDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val selected = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                            viewModel.onLoanDateChange(selected)
+                        }
+                        showLoanDatePicker = false
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLoanDatePicker = false }) {
+                    Text("Cancelar")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 
@@ -192,6 +227,16 @@ fun LoanFormScreen(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            OutlinedButton(
+                onClick = { if (!state.isEditMode) showLoanDatePicker = true },
+                enabled = !state.isLoading && !state.isEditMode,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.CalendarMonth, contentDescription = null)
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Fecha de prestamo: ${state.loanDate}")
+            }
 
             OutlinedButton(
                 onClick = { showReturnDatePicker = true },

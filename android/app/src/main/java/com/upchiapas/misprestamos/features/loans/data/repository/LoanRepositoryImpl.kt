@@ -3,6 +3,7 @@ package com.upchiapas.misprestamos.features.loans.data.repository
 import com.upchiapas.misprestamos.core.database.dao.LoanDao
 import com.upchiapas.misprestamos.core.network.ApiErrorMapper
 import com.upchiapas.misprestamos.core.network.JsonParsers
+import com.upchiapas.misprestamos.core.network.MediaUploadRepository
 import com.upchiapas.misprestamos.core.network.NetworkResult
 import com.upchiapas.misprestamos.features.loans.data.remote.api.LoanApi
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.CreateLoanRequestDto
@@ -25,6 +26,7 @@ import javax.inject.Singleton
 class LoanRepositoryImpl @Inject constructor(
     private val loanApi: LoanApi,
     private val loanDao: LoanDao,
+    private val mediaUploadRepository: MediaUploadRepository,
     private val apiErrorMapper: ApiErrorMapper,
     private val json: Json
 ) : LoanRepository {
@@ -37,7 +39,7 @@ class LoanRepositoryImpl @Inject constructor(
 
     override suspend fun syncLoans(): NetworkResult<List<Loan>> {
         return try {
-            val raw = loanApi.getLoans()
+            val raw = loanApi.getLoans(includeReturned = true)
             val dtos = JsonParsers.decodeList<LoanDto>(json, raw, "loans", "data")
             val loans = dtos.map { it.toDomain() }
             loanDao.replaceAll(loans.map { it.toEntity() })
@@ -77,6 +79,7 @@ class LoanRepositoryImpl @Inject constructor(
         notes: String
     ): NetworkResult<Loan> {
         return try {
+            val uploadedPhotoUrl = mediaUploadRepository.uploadPhotoIfLocal(photoUri)
             val raw = loanApi.createLoan(
                 CreateLoanRequestDto(
                     itemName = itemName.trim(),
@@ -85,7 +88,7 @@ class LoanRepositoryImpl @Inject constructor(
                     borrowerEmail = borrowerEmail.trim(),
                     loanDate = loanDate.toString(),
                     promisedReturnDate = promisedReturnDate.toString(),
-                    photoUri = photoUri,
+                    photoUri = uploadedPhotoUrl,
                     latitude = latitude,
                     longitude = longitude,
                     notes = notes.trim()

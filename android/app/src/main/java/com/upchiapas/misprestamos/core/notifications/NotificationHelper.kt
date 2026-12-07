@@ -23,7 +23,10 @@ class NotificationHelper @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     companion object {
-        const val CHANNEL_ID = "mis_prestamos_alerts"
+        const val CHANNEL_ID = "mis_prestamos_events"
+        const val EXTRA_TARGET_SCREEN = "targetScreen"
+        const val EXTRA_LOAN_ID = "loanId"
+        const val EXTRA_EXTENSION_ID = "extensionId"
         private const val CHANNEL_NAME = "Alertas de prestamos"
         private const val CHANNEL_DESCRIPTION = "Recordatorios de devolucion, prorrogas y actividad multi-usuario"
     }
@@ -56,14 +59,26 @@ class NotificationHelper @Inject constructor(
     fun showNotification(
         title: String,
         body: String,
-        notificationId: Int = System.currentTimeMillis().toInt()
+        notificationId: Int = System.currentTimeMillis().toInt(),
+        targetScreen: String? = null,
+        loanId: String? = null,
+        extensionId: String? = null
     ) {
         if (!hasNotificationPermission()) return
 
         ensureChannel()
 
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (!targetScreen.isNullOrBlank()) {
+                putExtra(EXTRA_TARGET_SCREEN, targetScreen)
+            }
+            if (!loanId.isNullOrBlank()) {
+                putExtra(EXTRA_LOAN_ID, loanId)
+            }
+            if (!extensionId.isNullOrBlank()) {
+                putExtra(EXTRA_EXTENSION_ID, extensionId)
+            }
         }
         val pendingIntent = PendingIntent.getActivity(
             context,

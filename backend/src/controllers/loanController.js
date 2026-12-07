@@ -464,9 +464,18 @@ async function markAsReturned(req, res, next) {
     const updatedResult = await pool.query(`${BASE_LOAN_SELECT} WHERE l.id = $1`, [id]);
     const loan = mapLoanRow(updatedResult.rows[0]);
 
-    if (loan.borrowerId) {
+    let targetBorrowerId = loan.borrowerId;
+    if (!targetBorrowerId && loan.borrowerEmail) {
+      const borrowerRes = await pool.query(
+        "SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1",
+        [loan.borrowerEmail]
+      );
+      targetBorrowerId = borrowerRes.rows[0] ? borrowerRes.rows[0].id : null;
+    }
+
+    if (targetBorrowerId) {
       await sendPushToUser(
-        loan.borrowerId,
+        targetBorrowerId,
         "Devolucion confirmada",
         `${req.user.fullName} confirmo la devolucion de "${loan.itemName}"`,
         {

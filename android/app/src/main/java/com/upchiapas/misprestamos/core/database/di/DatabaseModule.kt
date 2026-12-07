@@ -2,7 +2,10 @@ package com.upchiapas.misprestamos.core.database.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.upchiapas.misprestamos.core.database.MisPrestamosDatabase
+import com.upchiapas.misprestamos.core.database.dao.CatalogDao
 import com.upchiapas.misprestamos.core.database.dao.LoanDao
 import dagger.Module
 import dagger.Provides
@@ -15,6 +18,37 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE loans ADD COLUMN returnLatitude REAL")
+            db.execSQL("ALTER TABLE loans ADD COLUMN returnLongitude REAL")
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `catalog_items` (
+                    `id` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `condition` TEXT NOT NULL,
+                    `specifications` TEXT NOT NULL,
+                    `ownerId` TEXT NOT NULL,
+                    `ownerName` TEXT NOT NULL,
+                    `ownerEmail` TEXT NOT NULL,
+                    `photoUri` TEXT,
+                    `locationLabel` TEXT,
+                    `latitude` REAL,
+                    `longitude` REAL,
+                    `availability` TEXT NOT NULL,
+                    `requestedById` TEXT,
+                    `requestedByEmail` TEXT,
+                    `receptionStatus` TEXT NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(
@@ -25,6 +59,7 @@ object DatabaseModule {
             MisPrestamosDatabase::class.java,
             "mis_prestamos_db"
         )
+            .addMigrations(MIGRATION_1_2)
             .fallbackToDestructiveMigration()
             .build()
     }
@@ -33,5 +68,11 @@ object DatabaseModule {
     @Singleton
     fun provideLoanDao(database: MisPrestamosDatabase): LoanDao {
         return database.loanDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideCatalogDao(database: MisPrestamosDatabase): CatalogDao {
+        return database.catalogDao()
     }
 }

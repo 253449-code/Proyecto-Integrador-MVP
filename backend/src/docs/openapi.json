@@ -123,12 +123,54 @@
             "type": "number",
             "nullable": true
           },
+          "returnLatitude": {
+            "type": "number",
+            "nullable": true
+          },
+          "returnLongitude": {
+            "type": "number",
+            "nullable": true
+          },
           "notes": {
             "type": "string"
           },
           "createdAtMillis": {
             "type": "integer"
           }
+        }
+      },
+      "ContactTicket": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "userId": { "type": "string" },
+          "subject": { "type": "string" },
+          "message": { "type": "string" },
+          "status": { "type": "string", "example": "ENVIADO" },
+          "response": { "type": "string", "nullable": true },
+          "createdAtMillis": { "type": "integer" }
+        }
+      },
+      "CatalogItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "category": { "type": "string" },
+          "condition": { "type": "string" },
+          "specifications": { "type": "string" },
+          "ownerId": { "type": "string" },
+          "ownerName": { "type": "string" },
+          "ownerEmail": { "type": "string" },
+          "photoUri": { "type": "string", "nullable": true },
+          "locationLabel": { "type": "string", "nullable": true },
+          "latitude": { "type": "number", "nullable": true },
+          "longitude": { "type": "number", "nullable": true },
+          "availability": { "type": "string", "enum": ["AVAILABLE", "REQUESTED", "ON_LOAN"] },
+          "requestedById": { "type": "string", "nullable": true },
+          "requestedByEmail": { "type": "string", "nullable": true },
+          "receptionStatus": { "type": "string", "enum": ["PENDING", "CONFIRMED"] },
+          "createdAtMillis": { "type": "integer" }
         }
       },
       "LoanExtension": {
@@ -829,6 +871,181 @@
           "403": {
             "description": "Rol no autorizado"
           }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Autenticacion"],
+        "summary": "Cerrar sesion y desasociar token FCM opcional",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Sesion cerrada" },
+          "401": { "description": "No autenticado" }
+        }
+      }
+    },
+    "/uploads": {
+      "post": {
+        "tags": ["Archivos"],
+        "summary": "Subir fotografia de objeto (JPEG, PNG, WEBP max 5MB)",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Imagen subida correctamente" },
+          "400": { "description": "Archivo invalido o muy grande" },
+          "401": { "description": "No autenticado" }
+        }
+      }
+    },
+    "/catalog": {
+      "get": {
+        "tags": ["Catalogo"],
+        "summary": "Listar articulos del catalogo compartido",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "onlyAvailable",
+            "in": "query",
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Lista de articulos" },
+          "401": { "description": "No autenticado" }
+        }
+      },
+      "post": {
+        "tags": ["Catalogo"],
+        "summary": "Publicar articulo en el catalogo",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["title", "specifications"],
+                "properties": {
+                  "title": { "type": "string" },
+                  "category": { "type": "string" },
+                  "condition": { "type": "string" },
+                  "specifications": { "type": "string" },
+                  "photoUri": { "type": "string", "nullable": true },
+                  "locationLabel": { "type": "string", "nullable": true },
+                  "latitude": { "type": "number", "nullable": true },
+                  "longitude": { "type": "number", "nullable": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Articulo publicado" },
+          "400": { "description": "Error de validacion" },
+          "401": { "description": "No autenticado" }
+        }
+      }
+    },
+    "/catalog/{id}/request": {
+      "post": {
+        "tags": ["Catalogo"],
+        "summary": "Solicitar articulo del catalogo",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Solicitud registrada" },
+          "403": { "description": "No puedes solicitar tu propio articulo" },
+          "404": { "description": "No encontrado" },
+          "409": { "description": "Articulo no disponible" }
+        }
+      }
+    },
+    "/catalog/{id}/approve": {
+      "patch": {
+        "tags": ["Catalogo"],
+        "summary": "Aprobar solicitud de catalogo (solo propietario)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "promisedReturnDate": { "type": "string", "example": "2026-12-20" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Solicitud aprobada" },
+          "400": { "description": "Estado invalido" },
+          "403": { "description": "Solo el propietario" },
+          "404": { "description": "No encontrado" }
+        }
+      }
+    },
+    "/catalog/{id}/confirm-reception": {
+      "patch": {
+        "tags": ["Catalogo"],
+        "summary": "Confirmar recepcion del articulo solicitado",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Recepcion confirmada" },
+          "400": { "description": "Estado invalido" },
+          "403": { "description": "Solo el solicitante" },
+          "404": { "description": "No encontrado" }
+        }
+      }
+    },
+    "/catalog/{id}": {
+      "delete": {
+        "tags": ["Catalogo"],
+        "summary": "Eliminar articulo del catalogo (solo propietario)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Articulo eliminado" },
+          "403": { "description": "Solo el propietario" },
+          "404": { "description": "No encontrado" }
         }
       }
     },

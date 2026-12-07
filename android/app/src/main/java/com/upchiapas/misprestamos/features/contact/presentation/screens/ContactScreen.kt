@@ -1,5 +1,8 @@
 package com.upchiapas.misprestamos.features.contact.presentation.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,17 +27,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.upchiapas.misprestamos.R
 import com.upchiapas.misprestamos.features.contact.presentation.components.ContactFormCard
+import com.upchiapas.misprestamos.features.contact.presentation.components.ContactSupportActionsCard
 import com.upchiapas.misprestamos.features.contact.presentation.components.ContactTicketCard
 import com.upchiapas.misprestamos.features.contact.presentation.viewmodels.ContactViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -43,7 +52,13 @@ fun ContactScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val supportEmail = stringResource(R.string.support_email)
+    val supportPhone = stringResource(R.string.support_phone)
+    val supportPhoneDisplay = stringResource(R.string.support_phone_display)
+    val supportWhatsApp = stringResource(R.string.support_whatsapp_number)
 
     LaunchedEffect(state.successMessage) {
         val message = state.successMessage ?: return@LaunchedEffect
@@ -88,6 +103,28 @@ fun ContactScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                item(key = "contact_actions") {
+                    ContactSupportActionsCard(
+                        supportEmail = supportEmail,
+                        supportPhoneDisplay = supportPhoneDisplay,
+                        onEmailClick = {
+                            openEmailSupport(context, supportEmail) { msg ->
+                                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        },
+                        onPhoneClick = {
+                            openPhoneDialer(context, supportPhone) { msg ->
+                                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        },
+                        onWhatsAppClick = {
+                            openWhatsAppSupport(context, supportWhatsApp) { msg ->
+                                coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                            }
+                        }
+                    )
+                }
+
                 item(key = "contact_form") {
                     ContactFormCard(
                         subject = state.subject,
@@ -123,5 +160,57 @@ fun ContactScreen(
                 }
             }
         }
+    }
+}
+
+private fun openEmailSupport(
+    context: Context,
+    email: String,
+    onError: (String) -> Unit
+) {
+    val intent = Intent(Intent.ACTION_SENDTO).apply {
+        data = Uri.parse("mailto:$email")
+        putExtra(Intent.EXTRA_SUBJECT, "Soporte Mis Prestamos")
+    }
+    runCatching {
+        context.startActivity(intent)
+    }.onFailure {
+        onError("No se encontro una aplicacion de correo instalada")
+    }
+}
+
+private fun openPhoneDialer(
+    context: Context,
+    phone: String,
+    onError: (String) -> Unit
+) {
+    val intent = Intent(Intent.ACTION_DIAL).apply {
+        data = Uri.parse("tel:$phone")
+    }
+    runCatching {
+        context.startActivity(intent)
+    }.onFailure {
+        onError("No se encontro una aplicacion de telefono disponible")
+    }
+}
+
+private fun openWhatsAppSupport(
+    context: Context,
+    whatsappNumber: String,
+    onError: (String) -> Unit
+) {
+    val message = Uri.encode("Hola, necesito soporte con Mis Prestamos.")
+    val waUri = Uri.parse("https://wa.me/$whatsappNumber?text=$message")
+    val directIntent = Intent(Intent.ACTION_VIEW, waUri).apply {
+        setPackage("com.whatsapp")
+    }
+    val launchedDirect = runCatching { context.startActivity(directIntent) }.isSuccess
+    if (launchedDirect) return
+
+    val fallbackIntent = Intent(Intent.ACTION_VIEW, waUri)
+    runCatching {
+        context.startActivity(fallbackIntent)
+    }.onFailure {
+        onError("WhatsApp no esta instalado en este dispositivo")
     }
 }

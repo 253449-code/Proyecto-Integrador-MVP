@@ -23,11 +23,11 @@
             versionName = "1.0.0"
 
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-            buildConfigField(
-                "String",
-                "API_BASE_URL",
-                "\"https://proyecto-integrador-mvp.onrender.com/api/v1/\""
-            )
+            val apiBaseUrl = (project.findProperty("API_BASE_URL") as? String)
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?: "https://proyecto-integrador-mvp.onrender.com/api/v1/"
+            buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         }
 
         buildTypes {

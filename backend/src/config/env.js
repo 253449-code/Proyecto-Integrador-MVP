@@ -10,6 +10,7 @@ const env = {
   jwtSecret: process.env.JWT_SECRET || "mis_prestamos_dev_secret_change_in_production",
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   corsOrigin: process.env.CORS_ORIGIN || "*",
+  appTimezone: process.env.APP_TIMEZONE || "America/Mexico_City",
   firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "",
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || "",
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || "",

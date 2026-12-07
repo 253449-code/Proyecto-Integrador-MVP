@@ -19,7 +19,9 @@ data class Loan(
     val latitude: Double?,
     val longitude: Double?,
     val notes: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val returnLatitude: Double? = null,
+    val returnLongitude: Double? = null
 ) {
     fun status(referenceDate: LocalDate = LocalDate.now()): LoanStatus {
         return when {

@@ -11,6 +11,7 @@ enum class SyncTopic {
     EXTENSIONS,
     SUPPORT,
     HISTORY,
+    CATALOG,
     ALL
 }
 

@@ -20,15 +20,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.upchiapas.misprestamos.core.session.domain.model.UserRole
 import com.upchiapas.misprestamos.features.history.presentation.components.StatisticsSummaryRow
 import com.upchiapas.misprestamos.features.history.presentation.viewmodels.HistoryViewModel
 import com.upchiapas.misprestamos.features.loans.presentation.components.LoanCard
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +43,16 @@ fun HistoryScreen(
     viewModel: HistoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                viewModel.refreshSilently()
+                delay(12_000L)
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -97,10 +113,15 @@ fun HistoryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.returnedLoans, key = { it.id }) { loan ->
+                        val isBorrower = state.userRole == UserRole.PRESTATARIO
                         LoanCard(
                             loan = loan,
-                            counterpartLabel = "Prestatario",
-                            counterpartName = loan.borrowerName.ifBlank { loan.borrowerEmail },
+                            counterpartLabel = if (isBorrower) "Prestamista" else "Prestatario",
+                            counterpartName = if (isBorrower) {
+                                loan.lenderName.ifBlank { loan.lenderId }
+                            } else {
+                                loan.borrowerName.ifBlank { loan.borrowerEmail }
+                            },
                             onClick = { onLoanClick(loan.id) }
                         )
                     }
