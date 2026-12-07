@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Mis Prestamos</string>
-    <string name="support_email">soporte@misprestamos.app</string>
-    <string name="support_phone">+529611234567</string>
-    <string name="support_phone_display">+52 961 123 4567</string>
-    <string name="support_whatsapp_number">529611234567</string>
+    <string name="support_email">253449@it2id.upchiapas.edu.mx</string>
+    <string name="support_phone">9651216637</string>
+    <string name="support_phone_display">965 121 6637</string>
+    <string name="support_whatsapp_number">529651216637</string>
 </resources>

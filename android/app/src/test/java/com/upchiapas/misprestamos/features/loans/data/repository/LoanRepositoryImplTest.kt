@@ -7,6 +7,7 @@ import com.upchiapas.misprestamos.core.network.MediaUploadRepository
 import com.upchiapas.misprestamos.core.network.NetworkResult
 import com.upchiapas.misprestamos.features.loans.data.remote.api.LoanApi
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.CreateLoanRequestDto
+import com.upchiapas.misprestamos.features.loans.data.remote.dto.RateLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.ReturnLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.UpdateLoanRequestDto
 import kotlinx.coroutines.flow.Flow
@@ -83,6 +84,9 @@ class LoanRepositoryImplTest {
             throw NotImplementedError()
 
         override suspend fun markAsReturned(id: String, request: ReturnLoanRequestDto): JsonElement =
+            throw NotImplementedError()
+
+        override suspend fun rateLoan(id: String, request: RateLoanRequestDto): JsonElement =
             throw NotImplementedError()
 
         override suspend fun deleteLoan(id: String): Response<ResponseBody> =

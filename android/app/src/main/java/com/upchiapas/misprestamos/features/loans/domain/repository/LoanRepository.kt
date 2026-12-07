@@ -36,5 +36,6 @@ interface LoanRepository {
         latitude: Double?,
         longitude: Double?
     ): NetworkResult<Loan>
+    suspend fun rateLoan(id: String, rating: Int): NetworkResult<Loan>
     suspend fun deleteLoan(id: String): NetworkResult<Unit>
 }

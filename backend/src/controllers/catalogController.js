@@ -217,8 +217,8 @@ async function approveCatalogItem(req, res, next) {
         `INSERT INTO loans (
           id, item_name, description, lender_id, borrower_id,
           borrower_name, borrower_email, loan_date, promised_return_date,
-          photo_uri, latitude, longitude, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+          photo_uri, latitude, longitude, catalog_item_id, notes
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           crypto.randomUUID(),
           existing.title,
@@ -232,6 +232,7 @@ async function approveCatalogItem(req, res, next) {
           existing.photo_uri,
           existing.latitude,
           existing.longitude,
+          existing.id,
           `Creado desde catalogo (${existing.category})`
         ]
       );

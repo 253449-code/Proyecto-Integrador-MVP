@@ -14,7 +14,13 @@ const env = {
   firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "",
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || "",
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || "",
-  firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY || ""
+  firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY || "",
+  smtpHost: process.env.SMTP_HOST || "",
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpSecure: process.env.SMTP_SECURE === "true",
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPass: process.env.SMTP_PASS || "",
+  supportNotifyEmail: process.env.SUPPORT_NOTIFY_EMAIL || "253449@it2id.upchiapas.edu.mx"
 };
 
 function validateRequiredEnv() {

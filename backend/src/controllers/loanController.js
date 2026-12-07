@@ -461,6 +461,39 @@ async function markAsReturned(req, res, next) {
       ]
     );
 
+    if (existing.catalog_item_id) {
+      await pool.query(
+        `UPDATE catalog_items
+         SET availability = 'AVAILABLE',
+             requested_by_id = NULL,
+             requested_by_email = NULL,
+             reception_status = 'PENDING'
+         WHERE id = $1 AND availability = 'ON_LOAN'`,
+        [existing.catalog_item_id]
+      );
+    } else {
+      await pool.query(
+        `UPDATE catalog_items
+         SET availability = 'AVAILABLE',
+             requested_by_id = NULL,
+             requested_by_email = NULL,
+             reception_status = 'PENDING'
+         WHERE owner_id = $1
+           AND LOWER(TRIM(title)) = LOWER(TRIM($2))
+           AND availability = 'ON_LOAN'
+           AND (
+             ($3::text IS NOT NULL AND requested_by_id = $3)
+             OR LOWER(COALESCE(requested_by_email, '')) = LOWER($4)
+           )`,
+        [
+          existing.lender_id,
+          existing.item_name,
+          existing.borrower_id || null,
+          existing.borrower_email || ""
+        ]
+      );
+    }
+
     const updatedResult = await pool.query(`${BASE_LOAN_SELECT} WHERE l.id = $1`, [id]);
     const loan = mapLoanRow(updatedResult.rows[0]);
 
@@ -520,6 +553,60 @@ async function deleteLoan(req, res, next) {
   }
 }
 
+async function rateLoan(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { rating } = req.body || {};
+
+    const numericRating = Number(rating);
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({
+        message: "La calificacion debe ser un numero entero entre 1 y 5",
+        error: "VALIDATION_ERROR"
+      });
+    }
+
+    const existingResult = await pool.query("SELECT * FROM loans WHERE id = $1", [id]);
+    if (existingResult.rows.length === 0) {
+      return res.status(404).json({
+        message: "Prestamo no encontrado",
+        error: "NOT_FOUND"
+      });
+    }
+
+    const existing = existingResult.rows[0];
+    if (existing.actual_return_date === null) {
+      return res.status(400).json({
+        message: "Solo puedes calificar un prestamo que ya fue devuelto",
+        error: "LOAN_NOT_RETURNED"
+      });
+    }
+
+    const isLender = existing.lender_id === req.user.id;
+    const isBorrower =
+      existing.borrower_id === req.user.id ||
+      (existing.borrower_email && existing.borrower_email.toLowerCase() === req.user.email.toLowerCase());
+
+    if (!isLender && !isBorrower) {
+      return res.status(403).json({
+        message: "No tienes permisos para calificar este prestamo",
+        error: "FORBIDDEN"
+      });
+    }
+
+    if (isLender) {
+      await pool.query("UPDATE loans SET borrower_rating = $1 WHERE id = $2", [numericRating, id]);
+    } else {
+      await pool.query("UPDATE loans SET lender_rating = $1 WHERE id = $2", [numericRating, id]);
+    }
+
+    const updatedResult = await pool.query(`${BASE_LOAN_SELECT} WHERE l.id = $1`, [id]);
+    return res.status(200).json({ loan: mapLoanRow(updatedResult.rows[0]) });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   getLoans,
   getHistory,
@@ -528,5 +615,6 @@ module.exports = {
   createLoan,
   updateLoan,
   markAsReturned,
+  rateLoan,
   deleteLoan
 };

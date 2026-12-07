@@ -1,6 +1,7 @@
 package com.upchiapas.misprestamos.features.loans.data.remote.api
 
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.CreateLoanRequestDto
+import com.upchiapas.misprestamos.features.loans.data.remote.dto.RateLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.ReturnLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.UpdateLoanRequestDto
 import kotlinx.serialization.json.JsonElement
@@ -38,6 +39,12 @@ interface LoanApi {
     suspend fun markAsReturned(
         @Path("id") id: String,
         @Body request: ReturnLoanRequestDto
+    ): JsonElement
+
+    @PATCH("loans/{id}/rate")
+    suspend fun rateLoan(
+        @Path("id") id: String,
+        @Body request: RateLoanRequestDto
     ): JsonElement
 
     @DELETE("loans/{id}")

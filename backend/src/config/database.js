@@ -8,7 +8,13 @@ const shouldUseSsl =
 
 const pool = new Pool({
   connectionString: env.databaseUrl,
-  ssl: shouldUseSsl ? { rejectUnauthorized: false } : false
+  ssl: shouldUseSsl ? { rejectUnauthorized: false } : false,
+  connectionTimeoutMillis: 15000,
+  idleTimeoutMillis: 30000
+});
+
+pool.on("error", (err) => {
+  console.error("Error inesperado en el pool de PostgreSQL:", err.message);
 });
 
 async function initDatabase() {
@@ -50,9 +56,27 @@ async function initDatabase() {
       longitude DOUBLE PRECISION,
       return_latitude DOUBLE PRECISION,
       return_longitude DOUBLE PRECISION,
+      lender_rating INTEGER CHECK (lender_rating BETWEEN 1 AND 5),
+      borrower_rating INTEGER CHECK (borrower_rating BETWEEN 1 AND 5),
+      catalog_item_id TEXT,
       notes TEXT NOT NULL DEFAULT '',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+  `);
+
+  await pool.query(`
+    ALTER TABLE loans
+    ADD COLUMN IF NOT EXISTS lender_rating INTEGER CHECK (lender_rating BETWEEN 1 AND 5);
+  `);
+
+  await pool.query(`
+    ALTER TABLE loans
+    ADD COLUMN IF NOT EXISTS borrower_rating INTEGER CHECK (borrower_rating BETWEEN 1 AND 5);
+  `);
+
+  await pool.query(`
+    ALTER TABLE loans
+    ADD COLUMN IF NOT EXISTS catalog_item_id TEXT;
   `);
 
   await pool.query(`

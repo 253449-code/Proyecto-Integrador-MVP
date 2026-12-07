@@ -22,6 +22,8 @@ data class LoanEntity(
     val longitude: Double?,
     val returnLatitude: Double? = null,
     val returnLongitude: Double? = null,
+    val lenderRating: Int? = null,
+    val borrowerRating: Int? = null,
     val notes: String,
     val createdAtMillis: Long
 )

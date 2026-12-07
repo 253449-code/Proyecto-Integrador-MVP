@@ -7,6 +7,7 @@ const {
   createLoan,
   updateLoan,
   markAsReturned,
+  rateLoan,
   deleteLoan
 } = require("../controllers/loanController");
 const { authenticate, authorizeRoles } = require("../middlewares/authMiddleware");
@@ -22,6 +23,7 @@ router.get("/:id", getLoanById);
 router.post("/", authorizeRoles("PRESTAMISTA"), createLoan);
 router.put("/:id", authorizeRoles("PRESTAMISTA"), updateLoan);
 router.patch("/:id/return", authorizeRoles("PRESTAMISTA"), markAsReturned);
+router.patch("/:id/rate", rateLoan);
 router.delete("/:id", authorizeRoles("PRESTAMISTA"), deleteLoan);
 
 module.exports = router;

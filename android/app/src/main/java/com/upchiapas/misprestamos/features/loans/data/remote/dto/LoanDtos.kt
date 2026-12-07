@@ -38,6 +38,12 @@ data class LoanDto(
     val returnLatitude: Double? = null,
     @JsonNames("return_longitude")
     val returnLongitude: Double? = null,
+    @JsonNames("lender_rating")
+    val lenderRating: Int? = null,
+    @JsonNames("borrower_rating")
+    val borrowerRating: Int? = null,
+    @JsonNames("catalog_item_id")
+    val catalogItemId: String? = null,
     @JsonNames("notas")
     val notes: String = "",
     @JsonNames("created_at", "createdAt")
@@ -75,4 +81,9 @@ data class ReturnLoanRequestDto(
     val actualReturnDate: String,
     val latitude: Double? = null,
     val longitude: Double? = null
+)
+
+@Serializable
+data class RateLoanRequestDto(
+    val rating: Int
 )

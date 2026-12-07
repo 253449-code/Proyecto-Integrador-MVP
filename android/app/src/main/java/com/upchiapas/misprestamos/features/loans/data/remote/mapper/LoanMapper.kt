@@ -24,7 +24,9 @@ fun LoanDto.toDomain(): Loan {
         notes = notes,
         createdAtMillis = JsonParsers.parseTimestampMillis(createdAt, createdAtMillis),
         returnLatitude = returnLatitude,
-        returnLongitude = returnLongitude
+        returnLongitude = returnLongitude,
+        lenderRating = lenderRating,
+        borrowerRating = borrowerRating
     )
 }
 
@@ -46,6 +48,8 @@ fun Loan.toEntity(): LoanEntity {
         longitude = longitude,
         returnLatitude = returnLatitude,
         returnLongitude = returnLongitude,
+        lenderRating = lenderRating,
+        borrowerRating = borrowerRating,
         notes = notes,
         createdAtMillis = createdAtMillis
     )
@@ -70,6 +74,8 @@ fun LoanEntity.toDomain(): Loan {
         notes = notes,
         createdAtMillis = createdAtMillis,
         returnLatitude = returnLatitude,
-        returnLongitude = returnLongitude
+        returnLongitude = returnLongitude,
+        lenderRating = lenderRating,
+        borrowerRating = borrowerRating
     )
 }

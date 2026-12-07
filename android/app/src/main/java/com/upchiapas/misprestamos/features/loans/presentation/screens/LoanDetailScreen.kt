@@ -17,6 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -269,6 +271,53 @@ fun LoanDetailScreen(
                                     .height(48.dp)
                             ) {
                                 Text("Solicitar prorroga")
+                            }
+                        }
+                    } else {
+                        val isLender = state.userRole == UserRole.PRESTAMISTA
+                        val currentRating = if (isLender) loan.borrowerRating else loan.lenderRating
+                        val targetLabel = if (isLender) {
+                            "Calificar al prestatario (${loan.borrowerName.ifBlank { loan.borrowerEmail }})"
+                        } else {
+                            "Calificar al prestamista (${loan.lenderName.ifBlank { "Prestamista" }})"
+                        }
+
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = targetLabel,
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    (1..5).forEach { stars ->
+                                        val selected = currentRating != null && stars <= currentRating
+                                        IconButton(
+                                            enabled = !state.isProcessingAction,
+                                            onClick = { viewModel.rateLoan(stars) }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (selected) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                                                contentDescription = "$stars estrellas",
+                                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = currentRating?.let { "Tu calificacion: $it / 5 estrellas" }
+                                        ?: "Toca una estrella para calificar este prestamo",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }

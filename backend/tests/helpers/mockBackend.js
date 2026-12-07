@@ -183,10 +183,11 @@ function createMockPool(state) {
     }
 
     if (upper.startsWith("INSERT INTO LOANS")) {
+      const hasCatalogId = upper.includes("CATALOG_ITEM_ID");
       const [
         id, item_name, description, lender_id, borrower_id,
         borrower_name, borrower_email, loan_date, promised_return_date,
-        photo_uri, latitude, longitude, notes
+        photo_uri, latitude, longitude, col13, col14
       ] = params;
       const row = {
         id,
@@ -204,7 +205,10 @@ function createMockPool(state) {
         longitude: longitude ?? null,
         return_latitude: null,
         return_longitude: null,
-        notes: notes || "",
+        lender_rating: null,
+        borrower_rating: null,
+        catalog_item_id: hasCatalogId ? col13 : null,
+        notes: (hasCatalogId ? col14 : col13) || "",
         created_at: new Date()
       };
       state.loans.push(row);
@@ -250,6 +254,18 @@ function createMockPool(state) {
       }
       const loan = state.loans.find((l) => l.id === params[1]);
       if (loan) loan.promised_return_date = params[0];
+      return { rows: [], rowCount: 1 };
+    }
+
+    if (upper.startsWith("UPDATE LOANS SET BORROWER_RATING = $1 WHERE ID = $2")) {
+      const loan = state.loans.find((l) => l.id === params[1]);
+      if (loan) loan.borrower_rating = params[0];
+      return { rows: [], rowCount: 1 };
+    }
+
+    if (upper.startsWith("UPDATE LOANS SET LENDER_RATING = $1 WHERE ID = $2")) {
+      const loan = state.loans.find((l) => l.id === params[1]);
+      if (loan) loan.lender_rating = params[0];
       return { rows: [], rowCount: 1 };
     }
 
@@ -408,7 +424,20 @@ function createMockPool(state) {
     }
 
     if (upper.startsWith("UPDATE CATALOG_ITEMS SET AVAILABILITY = 'AVAILABLE'")) {
-      const item = state.catalog_items.find((i) => i.id === params[0]);
+      let item = null;
+      if (upper.includes("WHERE ID = $1")) {
+        item = state.catalog_items.find((i) => i.id === params[0] && (!upper.includes("ON_LOAN") || i.availability === "ON_LOAN"));
+      } else if (upper.includes("WHERE OWNER_ID = $1")) {
+        const [ownerId, title, borrowerId, borrowerEmail] = params;
+        item = state.catalog_items.find(
+          (i) =>
+            i.owner_id === ownerId &&
+            i.title.trim().toLowerCase() === String(title).trim().toLowerCase() &&
+            i.availability === "ON_LOAN" &&
+            ((borrowerId && i.requested_by_id === borrowerId) ||
+              (i.requested_by_email || "").toLowerCase() === String(borrowerEmail || "").toLowerCase())
+        );
+      }
       if (item) {
         item.availability = "AVAILABLE";
         item.requested_by_id = null;

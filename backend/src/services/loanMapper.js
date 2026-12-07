@@ -39,6 +39,15 @@ function mapLoanRow(row) {
       row.return_longitude !== null && row.return_longitude !== undefined
         ? Number(row.return_longitude)
         : null,
+    lenderRating:
+      row.lender_rating !== null && row.lender_rating !== undefined
+        ? Number(row.lender_rating)
+        : null,
+    borrowerRating:
+      row.borrower_rating !== null && row.borrower_rating !== undefined
+        ? Number(row.borrower_rating)
+        : null,
+    catalogItemId: row.catalog_item_id || null,
     notes: row.notes || "",
     createdAtMillis: new Date(row.created_at).getTime()
   };

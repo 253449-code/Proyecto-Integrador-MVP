@@ -16,6 +16,7 @@ import com.upchiapas.misprestamos.features.loans.domain.model.Loan
 import com.upchiapas.misprestamos.features.loans.domain.usecase.DeleteLoanUseCase
 import com.upchiapas.misprestamos.features.loans.domain.usecase.GetLoanByIdUseCase
 import com.upchiapas.misprestamos.features.loans.domain.usecase.MarkLoanReturnedUseCase
+import com.upchiapas.misprestamos.features.loans.domain.repository.LoanRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +46,7 @@ class LoanDetailViewModel @Inject constructor(
     private val markLoanReturnedUseCase: MarkLoanReturnedUseCase,
     private val deleteLoanUseCase: DeleteLoanUseCase,
     private val requestExtensionUseCase: RequestExtensionUseCase,
+    private val loanRepository: LoanRepository,
     private val sessionRepository: SessionRepository,
     private val actuatorRepository: ActuatorRepository,
     private val gpsRepository: GpsRepository,
@@ -107,6 +109,7 @@ class LoanDetailViewModel @Inject constructor(
                     actuatorRepository.trigger(HapticPattern.SinglePulse(70L))
                     syncEventBus.emit(SyncTopic.LOANS)
                     syncEventBus.emit(SyncTopic.HISTORY)
+                    syncEventBus.emit(SyncTopic.CATALOG)
                     _uiState.update {
                         it.copy(
                             isProcessingAction = false,
@@ -164,6 +167,32 @@ class LoanDetailViewModel @Inject constructor(
                         it.copy(
                             isProcessingAction = false,
                             feedbackMessage = "Solicitud de prorroga enviada"
+                        )
+                    }
+                }
+                is NetworkResult.Error -> {
+                    _uiState.update {
+                        it.copy(isProcessingAction = false, errorMessage = result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    fun rateLoan(rating: Int) {
+        if (rating !in 1..5) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isProcessingAction = true, errorMessage = null) }
+            when (val result = loanRepository.rateLoan(loanId, rating)) {
+                is NetworkResult.Success -> {
+                    actuatorRepository.trigger(HapticPattern.SinglePulse(50L))
+                    syncEventBus.emit(SyncTopic.LOANS)
+                    syncEventBus.emit(SyncTopic.HISTORY)
+                    _uiState.update {
+                        it.copy(
+                            isProcessingAction = false,
+                            loan = result.data,
+                            feedbackMessage = "Calificacion de $rating estrellas guardada"
                         )
                     }
                 }

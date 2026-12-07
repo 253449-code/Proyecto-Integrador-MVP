@@ -8,6 +8,7 @@ import com.upchiapas.misprestamos.core.network.NetworkResult
 import com.upchiapas.misprestamos.features.loans.data.remote.api.LoanApi
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.CreateLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.LoanDto
+import com.upchiapas.misprestamos.features.loans.data.remote.dto.RateLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.ReturnLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.dto.UpdateLoanRequestDto
 import com.upchiapas.misprestamos.features.loans.data.remote.mapper.toDomain
@@ -148,6 +149,18 @@ class LoanRepositoryImpl @Inject constructor(
                     longitude = longitude
                 )
             )
+            val dto = JsonParsers.decodeObject<LoanDto>(json, raw, "loan", "data")
+            val loan = dto.toDomain()
+            loanDao.upsert(loan.toEntity())
+            NetworkResult.Success(loan)
+        } catch (t: Throwable) {
+            apiErrorMapper.map(t)
+        }
+    }
+
+    override suspend fun rateLoan(id: String, rating: Int): NetworkResult<Loan> {
+        return try {
+            val raw = loanApi.rateLoan(id = id, request = RateLoanRequestDto(rating = rating))
             val dto = JsonParsers.decodeObject<LoanDto>(json, raw, "loan", "data")
             val loan = dto.toDomain()
             loanDao.upsert(loan.toEntity())

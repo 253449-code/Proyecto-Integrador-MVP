@@ -67,7 +67,8 @@ class MisPrestamosMessagingService : FirebaseMessagingService() {
 
         // 3. Sincronizacion reactiva en tiempo real para las pantallas activas
         val topic = when (message.data["type"]?.uppercase()) {
-            "LOAN_CREATED", "LOAN_UPDATED", "LOAN_RETURNED", "LOAN_DELETED" -> SyncTopic.LOANS
+            "LOAN_RETURNED" -> SyncTopic.ALL
+            "LOAN_CREATED", "LOAN_UPDATED", "LOAN_DELETED" -> SyncTopic.LOANS
             "EXTENSION_REQUESTED", "EXTENSION_APPROVED", "EXTENSION_REJECTED" -> SyncTopic.EXTENSIONS
             "SUPPORT_MESSAGE", "CONTACT_REPLY" -> SyncTopic.SUPPORT
             "CATALOG_REQUESTED", "CATALOG_APPROVED", "CATALOG_REJECTED", "CATALOG_RECEPTION_CONFIRMED" -> SyncTopic.CATALOG

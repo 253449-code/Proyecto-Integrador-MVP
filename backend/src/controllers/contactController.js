@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { pool } = require("../config/database");
 const { isNonEmptyString } = require("../utils/validators");
+const { sendSupportTicketCopy } = require("../services/mailService");
 
 async function createContactMessage(req, res, next) {
   try {
@@ -29,17 +30,21 @@ async function createContactMessage(req, res, next) {
     );
 
     const row = result.rows[0];
+    const ticket = {
+      id: row.id,
+      userId: row.user_id,
+      subject: row.subject,
+      message: row.message,
+      status: row.status || "ENVIADO",
+      response: row.response || null,
+      createdAtMillis: new Date(row.created_at).getTime()
+    };
+
+    await sendSupportTicketCopy({ ticket, user: req.user });
+
     return res.status(201).json({
       message: "Mensaje enviado correctamente a soporte",
-      ticket: {
-        id: row.id,
-        userId: row.user_id,
-        subject: row.subject,
-        message: row.message,
-        status: row.status || "ENVIADO",
-        response: row.response || null,
-        createdAtMillis: new Date(row.created_at).getTime()
-      }
+      ticket
     });
   } catch (error) {
     return next(error);

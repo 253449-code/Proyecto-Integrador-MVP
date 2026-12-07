@@ -201,4 +201,53 @@ describe("Loans API", () => {
       .set("Authorization", `Bearer ${lender.token}`);
     expect(delRes.status).toBe(200);
   });
+
+  test("libera articulo de catalogo al devolver prestamo y permite calificar 1-5 estrellas", async () => {
+    const pubRes = await request(app)
+      .post("/api/v1/catalog")
+      .set("Authorization", `Bearer ${lender.token}`)
+      .send({
+        title: "Proyector Epson",
+        category: "Audiovisual",
+        condition: "Bueno",
+        specifications: "HDMI 3000 lumenes"
+      });
+    const itemId = pubRes.body.item.id;
+
+    await request(app)
+      .post(`/api/v1/catalog/${itemId}/request`)
+      .set("Authorization", `Bearer ${borrower.token}`);
+
+    await request(app)
+      .patch(`/api/v1/catalog/${itemId}/approve`)
+      .set("Authorization", `Bearer ${lender.token}`)
+      .send({ promisedReturnDate: "2099-12-20" });
+
+    const createdLoanId = mockState.loans[0].id;
+
+    // Devolver el prestamo debe liberar el articulo en catalogo
+    const retRes = await request(app)
+      .patch(`/api/v1/loans/${createdLoanId}/return`)
+      .set("Authorization", `Bearer ${lender.token}`)
+      .send({});
+    expect(retRes.status).toBe(200);
+    expect(retRes.body.loan.status).toBe("DEVUELTO");
+    expect(mockState.catalog_items[0].availability).toBe("AVAILABLE");
+    expect(mockState.catalog_items[0].requested_by_email).toBeNull();
+
+    // Calificar 1-5 estrellas (prestamista califica prestatario y prestatario califica prestamista)
+    const rateBorrower = await request(app)
+      .patch(`/api/v1/loans/${createdLoanId}/rate`)
+      .set("Authorization", `Bearer ${lender.token}`)
+      .send({ rating: 5 });
+    expect(rateBorrower.status).toBe(200);
+    expect(rateBorrower.body.loan.borrowerRating).toBe(5);
+
+    const rateLender = await request(app)
+      .patch(`/api/v1/loans/${createdLoanId}/rate`)
+      .set("Authorization", `Bearer ${borrower.token}`)
+      .send({ rating: 4 });
+    expect(rateLender.status).toBe(200);
+    expect(rateLender.body.loan.lenderRating).toBe(4);
+  });
 });

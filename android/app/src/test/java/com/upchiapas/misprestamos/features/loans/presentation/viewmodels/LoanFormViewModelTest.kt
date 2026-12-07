@@ -92,6 +92,7 @@ class LoanFormViewModelTest {
             latitude: Double?,
             longitude: Double?
         ): NetworkResult<Loan> = throw NotImplementedError()
+        override suspend fun rateLoan(id: String, rating: Int): NetworkResult<Loan> = throw NotImplementedError()
         override suspend fun deleteLoan(id: String): NetworkResult<Unit> = NetworkResult.Success(Unit)
     }
 

@@ -39,7 +39,7 @@ fun ContactFormCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Envia tus dudas o reportes al equipo de soporte",
+                text = "Envia tus dudas o reportes al equipo de soporte. Se registran en tu historial de tickets y se envia copia al correo de soporte.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
