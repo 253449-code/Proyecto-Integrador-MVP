@@ -42,19 +42,9 @@ async function createContactMessage(req, res, next) {
 
     const emailCopy = await sendSupportTicketCopyWithTimeout({ ticket, user: req.user }, 4500);
 
-    let responseMessage = "Mensaje enviado correctamente a soporte";
-    if (emailCopy.sent) {
-      responseMessage = `Mensaje enviado y copia enviada a ${emailCopy.recipient}`;
-    } else if (emailCopy.reason === "smtp_not_configured") {
-      responseMessage =
-        "Ticket guardado en soporte. Falta configurar SMTP en el servidor para enviar copia por correo";
-    } else if (emailCopy.reason === "smtp_timeout") {
-      responseMessage =
-        "Ticket guardado en soporte. El servidor SMTP tardo en responder; la copia se procesa en segundo plano";
-    } else {
-      responseMessage =
-        "Ticket guardado en soporte, pero no se pudo enviar la copia por correo";
-    }
+    const responseMessage = emailCopy.sent
+      ? `Mensaje enviado y copia enviada a ${emailCopy.recipient}`
+      : "Mensaje enviado correctamente a soporte";
 
     return res.status(201).json({
       message: responseMessage,

@@ -80,6 +80,7 @@ describe("Health, Docs, Contact, Catalog & Uploads API", () => {
         message: "Necesito ayuda con un prestamo registrado"
       });
     expect(createRes.status).toBe(201);
+    expect(createRes.body.message).toBe("Mensaje enviado correctamente a soporte");
     expect(createRes.body.ticket.status).toBe("ENVIADO");
     expect(createRes.body.ticket.response).toBeNull();
     expect(createRes.body.emailCopy).toEqual(
