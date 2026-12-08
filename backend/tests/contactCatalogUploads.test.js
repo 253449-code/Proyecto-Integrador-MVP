@@ -43,6 +43,7 @@ describe("Health, Docs, Contact, Catalog & Uploads API", () => {
     mockState.loans = [];
     mockState.contact_messages = [];
     mockState.catalog_items = [];
+    mockState.uploaded_files = [];
     jest.clearAllMocks();
 
     owner = await registerUser("Ana", "ana@test.com", "PRESTAMISTA");
@@ -81,6 +82,14 @@ describe("Health, Docs, Contact, Catalog & Uploads API", () => {
     expect(createRes.status).toBe(201);
     expect(createRes.body.ticket.status).toBe("ENVIADO");
     expect(createRes.body.ticket.response).toBeNull();
+    expect(createRes.body.emailCopy).toEqual(
+      expect.objectContaining({
+        sent: false,
+        recipient: "253449@it2id.upchiapas.edu.mx",
+        reason: "smtp_not_configured",
+        missingVars: ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"]
+      })
+    );
 
     const listRes = await request(app)
       .get("/api/v1/contact")
@@ -88,6 +97,24 @@ describe("Health, Docs, Contact, Catalog & Uploads API", () => {
     expect(listRes.status).toBe(200);
     expect(listRes.body.tickets).toHaveLength(1);
     expect(listRes.body.tickets[0].status).toBe("ENVIADO");
+
+    // Otro usuario no puede eliminar el mensaje
+    const forbiddenDel = await request(app)
+      .delete(`/api/v1/contact/${createRes.body.ticket.id}`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(forbiddenDel.status).toBe(403);
+
+    // Propietario elimina su mensaje
+    const delRes = await request(app)
+      .delete(`/api/v1/contact/${createRes.body.ticket.id}`)
+      .set("Authorization", `Bearer ${borrower.token}`);
+    expect(delRes.status).toBe(200);
+
+    const listAfterDel = await request(app)
+      .get("/api/v1/contact")
+      .set("Authorization", `Bearer ${borrower.token}`);
+    expect(listAfterDel.status).toBe(200);
+    expect(listAfterDel.body.tickets).toHaveLength(0);
   });
 
   test("flujo completo de Catalogo: publicar, solicitar, aprobar, confirmar recepcion y eliminar", async () => {
@@ -211,10 +238,15 @@ describe("Health, Docs, Contact, Catalog & Uploads API", () => {
 
     expect(uploadRes.status).toBe(201);
     expect(uploadRes.body.path).toMatch(/^\/uploads\/.+\.png$/);
-    createdFiles.push(path.join(UPLOADS_DIR, uploadRes.body.filename));
+    expect(mockState.uploaded_files).toHaveLength(1);
 
     const staticRes = await request(app).get(uploadRes.body.path);
     expect(staticRes.status).toBe(200);
+    expect(staticRes.headers["content-type"]).toContain("image/png");
+
+    const apiUploadRes = await request(app).get(`/api/v1${uploadRes.body.path}`);
+    expect(apiUploadRes.status).toBe(200);
+    expect(apiUploadRes.headers["content-type"]).toContain("image/png");
 
     // MIME invalido
     const badMime = await request(app)

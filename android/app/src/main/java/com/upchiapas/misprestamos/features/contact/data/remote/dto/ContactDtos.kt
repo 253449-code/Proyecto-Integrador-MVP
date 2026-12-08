@@ -13,6 +13,20 @@ data class ContactMessageDto(
 )
 
 @Serializable
+data class ContactEmailCopyDto(
+    val sent: Boolean = false,
+    val recipient: String? = null,
+    val reason: String? = null,
+    val missingVars: List<String> = emptyList()
+)
+
+@Serializable
+data class SendContactResponseDto(
+    val message: String = "",
+    val emailCopy: ContactEmailCopyDto? = null
+)
+
+@Serializable
 data class ContactTicketDto(
     @JsonNames("_id", "messageId", "contact_id")
     val id: String = "",

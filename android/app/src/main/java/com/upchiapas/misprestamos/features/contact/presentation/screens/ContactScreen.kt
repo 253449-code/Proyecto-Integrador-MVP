@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,12 +23,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,6 +42,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.upchiapas.misprestamos.R
+import com.upchiapas.misprestamos.features.contact.domain.model.ContactTicket
 import com.upchiapas.misprestamos.features.contact.presentation.components.ContactFormCard
 import com.upchiapas.misprestamos.features.contact.presentation.components.ContactSupportActionsCard
 import com.upchiapas.misprestamos.features.contact.presentation.components.ContactTicketCard
@@ -55,6 +60,7 @@ fun ContactScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    var ticketPendingDelete by remember { mutableStateOf<ContactTicket?>(null) }
     val supportEmail = stringResource(R.string.support_email)
     val supportPhone = stringResource(R.string.support_phone)
     val supportPhoneDisplay = stringResource(R.string.support_phone_display)
@@ -74,6 +80,31 @@ fun ContactScreen(
                 delay(12_000L)
             }
         }
+    }
+
+    ticketPendingDelete?.let { ticket ->
+        AlertDialog(
+            onDismissRequest = { ticketPendingDelete = null },
+            title = { Text("Eliminar mensaje") },
+            text = {
+                Text("¿Deseas eliminar \"${ticket.subject}\" de tu historial de mensajes enviados?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.deleteMessage(ticket.id)
+                        ticketPendingDelete = null
+                    }
+                ) {
+                    Text("Eliminar", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { ticketPendingDelete = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -131,6 +162,8 @@ fun ContactScreen(
                         message = state.message,
                         isSending = state.isSending,
                         errorMessage = state.errorMessage,
+                        emailStatusMessage = state.emailStatusMessage,
+                        emailSent = state.emailSent,
                         onSubjectChange = viewModel::onSubjectChange,
                         onMessageChange = viewModel::onMessageChange,
                         onSend = viewModel::send
@@ -155,7 +188,11 @@ fun ContactScreen(
                     }
                 } else {
                     items(state.tickets, key = { it.id }) { ticket ->
-                        ContactTicketCard(ticket = ticket)
+                        ContactTicketCard(
+                            ticket = ticket,
+                            isDeleting = state.deletingTicketId == ticket.id,
+                            onDeleteClick = { ticketPendingDelete = ticket }
+                        )
                     }
                 }
             }

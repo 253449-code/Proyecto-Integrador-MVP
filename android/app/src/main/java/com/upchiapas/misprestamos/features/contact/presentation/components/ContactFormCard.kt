@@ -26,6 +26,8 @@ fun ContactFormCard(
     message: String,
     isSending: Boolean,
     errorMessage: String?,
+    emailStatusMessage: String? = null,
+    emailSent: Boolean? = null,
     onSubjectChange: (String) -> Unit,
     onMessageChange: (String) -> Unit,
     onSend: () -> Unit,
@@ -67,6 +69,18 @@ fun ContactFormCard(
                     text = error,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
+                )
+            }
+
+            emailStatusMessage?.let { statusMsg ->
+                Text(
+                    text = statusMsg,
+                    color = if (emailSent == true) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    },
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 

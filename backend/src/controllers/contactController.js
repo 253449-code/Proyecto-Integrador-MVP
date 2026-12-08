@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const { pool } = require("../config/database");
 const { isNonEmptyString } = require("../utils/validators");
-const { sendSupportTicketCopy } = require("../services/mailService");
+const { sendSupportTicketCopyWithTimeout } = require("../services/mailService");
 
 async function createContactMessage(req, res, next) {
   try {
@@ -40,11 +40,26 @@ async function createContactMessage(req, res, next) {
       createdAtMillis: new Date(row.created_at).getTime()
     };
 
-    await sendSupportTicketCopy({ ticket, user: req.user });
+    const emailCopy = await sendSupportTicketCopyWithTimeout({ ticket, user: req.user }, 4500);
+
+    let responseMessage = "Mensaje enviado correctamente a soporte";
+    if (emailCopy.sent) {
+      responseMessage = `Mensaje enviado y copia enviada a ${emailCopy.recipient}`;
+    } else if (emailCopy.reason === "smtp_not_configured") {
+      responseMessage =
+        "Ticket guardado en soporte. Falta configurar SMTP en el servidor para enviar copia por correo";
+    } else if (emailCopy.reason === "smtp_timeout") {
+      responseMessage =
+        "Ticket guardado en soporte. El servidor SMTP tardo en responder; la copia se procesa en segundo plano";
+    } else {
+      responseMessage =
+        "Ticket guardado en soporte, pero no se pudo enviar la copia por correo";
+    }
 
     return res.status(201).json({
-      message: "Mensaje enviado correctamente a soporte",
-      ticket
+      message: responseMessage,
+      ticket,
+      emailCopy
     });
   } catch (error) {
     return next(error);
@@ -77,7 +92,43 @@ async function getMyContactMessages(req, res, next) {
   }
 }
 
+async function deleteContactMessage(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existingResult = await pool.query(
+      "SELECT id, user_id FROM contact_messages WHERE id = $1",
+      [id]
+    );
+
+    if (existingResult.rows.length === 0) {
+      return res.status(404).json({
+        message: "Mensaje de soporte no encontrado",
+        error: "NOT_FOUND"
+      });
+    }
+
+    if (existingResult.rows[0].user_id !== req.user.id) {
+      return res.status(403).json({
+        message: "No tienes permisos para eliminar este mensaje",
+        error: "FORBIDDEN"
+      });
+    }
+
+    await pool.query("DELETE FROM contact_messages WHERE id = $1 AND user_id = $2", [
+      id,
+      req.user.id
+    ]);
+
+    return res.status(200).json({
+      message: "Mensaje eliminado correctamente"
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 module.exports = {
   createContactMessage,
-  getMyContactMessages
+  getMyContactMessages,
+  deleteContactMessage
 };

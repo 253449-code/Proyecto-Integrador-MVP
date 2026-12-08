@@ -15,12 +15,13 @@ const env = {
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID || "",
   firebaseClientEmail: process.env.FIREBASE_CLIENT_EMAIL || "",
   firebasePrivateKey: process.env.FIREBASE_PRIVATE_KEY || "",
-  smtpHost: process.env.SMTP_HOST || "",
+  smtpHost: (process.env.SMTP_HOST || "").trim(),
   smtpPort: Number(process.env.SMTP_PORT) || 587,
   smtpSecure: process.env.SMTP_SECURE === "true",
-  smtpUser: process.env.SMTP_USER || "",
+  smtpUser: (process.env.SMTP_USER || "").trim(),
   smtpPass: process.env.SMTP_PASS || "",
-  supportNotifyEmail: process.env.SUPPORT_NOTIFY_EMAIL || "253449@it2id.upchiapas.edu.mx"
+  smtpFrom: (process.env.SMTP_FROM || "").trim(),
+  supportNotifyEmail: (process.env.SUPPORT_NOTIFY_EMAIL || "253449@it2id.upchiapas.edu.mx").trim()
 };
 
 function validateRequiredEnv() {

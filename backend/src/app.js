@@ -5,7 +5,7 @@ const swaggerUi = require("swagger-ui-express");
 const { env } = require("./config/env");
 const apiRoutes = require("./routes");
 const openApiDocument = require("./docs/openapi.json");
-const { UPLOADS_DIR, ensureUploadsDir } = require("./controllers/uploadController");
+const { UPLOADS_DIR, ensureUploadsDir, serveUploadedFile } = require("./controllers/uploadController");
 const { notFoundHandler, errorHandler } = require("./middlewares/errorMiddleware");
 
 const app = express();
@@ -21,6 +21,7 @@ app.use(
 );
 app.use(express.json({ limit: "2mb" }));
 app.use("/uploads", express.static(UPLOADS_DIR));
+app.get("/uploads/:filename", serveUploadedFile);
 
 app.get("/", (req, res) => {
   return res.status(200).json({

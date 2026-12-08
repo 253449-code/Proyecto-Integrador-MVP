@@ -8,6 +8,7 @@ function createMockDbState() {
     loan_extensions: [],
     contact_messages: [],
     catalog_items: [],
+    uploaded_files: [],
     transactionLog: [],
     failNextLoanUpdateInTx: false
   };
@@ -360,6 +361,21 @@ function createMockPool(state) {
       return { rows: state.contact_messages.filter((m) => m.user_id === params[0]) };
     }
 
+    if (upper.startsWith("SELECT ID, USER_ID FROM CONTACT_MESSAGES WHERE ID = $1")) {
+      return {
+        rows: state.contact_messages
+          .filter((m) => m.id === params[0])
+          .map((m) => ({ id: m.id, user_id: m.user_id }))
+      };
+    }
+
+    if (upper.startsWith("DELETE FROM CONTACT_MESSAGES WHERE ID = $1 AND USER_ID = $2")) {
+      state.contact_messages = state.contact_messages.filter(
+        (m) => !(m.id === params[0] && m.user_id === params[1])
+      );
+      return { rows: [], rowCount: 1 };
+    }
+
     // CATALOG ITEMS
     if (upper.startsWith("SELECT * FROM CATALOG_ITEMS WHERE AVAILABILITY = 'AVAILABLE'")) {
       return { rows: state.catalog_items.filter((i) => i.availability === "AVAILABLE") };
@@ -458,6 +474,29 @@ function createMockPool(state) {
     if (upper.startsWith("DELETE FROM CATALOG_ITEMS WHERE ID = $1")) {
       state.catalog_items = state.catalog_items.filter((i) => i.id !== params[0]);
       return { rows: [], rowCount: 1 };
+    }
+
+    // UPLOADED FILES
+    if (upper.startsWith("INSERT INTO UPLOADED_FILES")) {
+      const [filename, mimetype, size_bytes, data] = params;
+      const existing = state.uploaded_files.find((f) => f.filename === filename);
+      if (existing) {
+        existing.mimetype = mimetype;
+        existing.size_bytes = size_bytes;
+        existing.data = data;
+        return { rows: [existing], rowCount: 1 };
+      }
+      const row = { filename, mimetype, size_bytes, data, created_at: new Date() };
+      state.uploaded_files.push(row);
+      return { rows: [row], rowCount: 1 };
+    }
+
+    if (upper.startsWith("SELECT MIMETYPE, DATA FROM UPLOADED_FILES WHERE FILENAME = $1")) {
+      return {
+        rows: state.uploaded_files
+          .filter((f) => f.filename === params[0])
+          .map((f) => ({ mimetype: f.mimetype, data: f.data }))
+      };
     }
 
     throw new Error(`Unhandled mock SQL: ${sql}`);
